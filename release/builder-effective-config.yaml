@@ -3,11 +3,13 @@ directories:
   buildResources: build
 appId: net.microi.openclaw
 productName: Microi.OpenClaw
+asar: false
 files:
   - filter:
       - electron/**/*
       - server/**/*
       - scripts/**/*
+      - node_modules/openclaw/**
       - package.json
 extraResources:
   - from: dist

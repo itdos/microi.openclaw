@@ -7,7 +7,7 @@ const router = express.Router()
 const { spawn } = require('child_process')
 const kill = require('tree-kill')
 const path = require('path')
-const { getNodePath, getNpxPath, checkNodeVersion, BUNDLED_NODE_DIR } = require('../utils')
+const { getNodePath, getNpxPath, checkNodeVersion, BUNDLED_NODE_DIR, getBundledOpenClawCliPath } = require('../utils')
 
 let openclawProcess = null
 let processStartTime = null
@@ -47,11 +47,22 @@ async function startService() {
       ? `${BUNDLED_NODE_DIR}${path.delimiter}${process.env.PATH}`
       : process.env.PATH
 
-    openclawProcess = spawn(npxPath, ['openclaw', 'gateway', '--verbose'], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, PATH: envPath },
-      shell: true
-    })
+    // 优先使用内置 (bundled) 的 openclaw CLI
+    const bundledCli = getBundledOpenClawCliPath()
+    const nodePath2 = nodePath || 'node'
+    if (bundledCli) {
+      openclawProcess = spawn(nodePath2, [bundledCli, 'gateway', '--verbose'], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, PATH: envPath },
+        shell: false
+      })
+    } else {
+      openclawProcess = spawn(npxPath, ['openclaw', 'gateway', '--verbose'], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, PATH: envPath },
+        shell: true
+      })
+    }
 
     processStartTime = new Date()
 

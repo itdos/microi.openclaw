@@ -21,6 +21,14 @@ router.post('/', async (req, res) => {
       try {
         const npmPath = await getNpmPath()
         if (!npmPath) return res.json({ success: false, message: 'Node.js 未安装，请先在环境管理中安装 Node.js' })
+        // 修复 git SSH → HTTPS
+        const gitPath = await getGitPath()
+        if (gitPath) {
+          try {
+            await execAsync(`"${gitPath}" config --global url."https://github.com/".insteadOf "ssh://git@github.com/"`)
+            await execAsync(`"${gitPath}" config --global url."https://github.com/".insteadOf "git@github.com:"`)
+          } catch { /* ignore */ }
+        }
         if (global.broadcastLog) global.broadcastLog('[INFO] 开始安装 OpenClaw...')
         await execAsync(`"${npmPath}" install -g openclaw@latest`, {
           timeout: 600000,

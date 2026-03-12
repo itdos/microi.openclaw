@@ -64,12 +64,12 @@ app.get('/api/network-info', async (req, res) => {
     }
   }
 
-  // 外网 IP（通过公共 API 获取）
+  // 外网 IPv4（通过公共 API 获取，强制 IPv4）
   let wanIp = ''
   try {
     const http = require('http')
     wanIp = await new Promise((resolve) => {
-      const r = http.get('http://ifconfig.me/ip', { timeout: 3000 }, (resp) => {
+      const r = http.get('http://api.ipify.org', { timeout: 3000, family: 4 }, (resp) => {
         let d = ''; resp.on('data', c => d += c); resp.on('end', () => resolve(d.trim()))
       })
       r.on('error', () => resolve(''))

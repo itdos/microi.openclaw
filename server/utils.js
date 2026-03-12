@@ -114,8 +114,37 @@ async function checkNodeVersion(nodePath) {
   } catch { return { version: '', major: 0, ok: false } }
 }
 
+/** 获取内置 (bundled) OpenClaw CLI 入口脚本路径 */
+function getBundledOpenClawCliPath() {
+  try {
+    let pkgPath = require.resolve('openclaw/package.json')
+    // Electron asar 解包路径
+    if (pkgPath.includes('app.asar') && !pkgPath.includes('app.asar.unpacked')) {
+      pkgPath = pkgPath.replace('app.asar', 'app.asar.unpacked')
+    }
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'))
+    const binEntry = typeof pkg.bin === 'string' ? pkg.bin : (pkg.bin?.openclaw || Object.values(pkg.bin || {})[0])
+    if (binEntry) {
+      const cliPath = path.resolve(path.dirname(pkgPath), binEntry)
+      if (fs.existsSync(cliPath)) return cliPath
+    }
+  } catch { /* openclaw not bundled */ }
+  return null
+}
+
 /** 检测 openclaw CLI 是否已安装 */
 async function checkOpenClawInstalled() {
+  // 0. 检查项目内置 (bundled) 的 openclaw
+  const bundledCli = getBundledOpenClawCliPath()
+  if (bundledCli) {
+    try {
+      const nodePath = await getNodePath()
+      if (nodePath) {
+        const { stdout } = await execAsync(`"${nodePath}" "${bundledCli}" --version`, { timeout: 10000 })
+        if (stdout && stdout.trim()) return { installed: true, version: stdout.trim(), bundled: true }
+      }
+    } catch { /* fallthrough */ }
+  }
   // 优先检查内置 Node.js 下的全局模块
   const bundledNpx = getBundledNpxPath()
   if (bundledNpx) {
@@ -198,6 +227,7 @@ module.exports = {
   getBundledGitPath,
   checkNodeVersion,
   checkOpenClawInstalled,
+  getBundledOpenClawCliPath,
   getVersion,
   downloadFile,
   extractZip,

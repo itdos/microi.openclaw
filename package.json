@@ -28,6 +28,9 @@
     "axios": "^1.6.7",
     "systeminformation": "^5.21.22"
   },
+  "optionalDependencies": {
+    "openclaw": "latest"
+  },
   "devDependencies": {
     "vue": "^3.4.15",
     "vite": "^5.0.12",
@@ -49,10 +52,12 @@
     "directories": {
       "output": "release"
     },
+    "asar": false,
     "files": [
       "electron/**/*",
       "server/**/*",
       "scripts/**/*",
+      "node_modules/openclaw/**",
       "package.json"
     ],
     "extraResources": [

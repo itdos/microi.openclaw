@@ -151,6 +151,16 @@ router.post('/install', async (req, res) => {
           return res.json({ success: false, message: '请先安装 Node.js（npm 随 Node.js 一起安装）' })
         }
 
+        // 修复 git SSH 问题：部分依赖使用 ssh://git@github.com，无 SSH Key 时会失败
+        const gitPath = await getGitPath()
+        if (gitPath) {
+          try {
+            await execAsync(`"${gitPath}" config --global url."https://github.com/".insteadOf "ssh://git@github.com/"`)
+            await execAsync(`"${gitPath}" config --global url."https://github.com/".insteadOf "git@github.com:"`)
+            broadcast('[INFO] 已配置 git 使用 HTTPS（修复 SSH 权限问题）')
+          } catch { /* git config failed, continue anyway */ }
+        }
+
         broadcast('[INFO] 正在通过 npm 安装 OpenClaw（可能需要几分钟）...')
         try {
           const { stdout } = await execAsync(`"${npmPath}" install -g openclaw@latest`, {
