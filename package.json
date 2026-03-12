@@ -1,14 +1,19 @@
 {
-  "name": "microi.openclaw",
+  "name": "microi-openclaw",
   "version": "1.0.0",
-  "description": "OpenClaw 本地服务端管理工具 - 一键环境搭建与服务管理",
+  "description": "Microi.OpenClaw - OpenClaw 本地管理工具，一键环境搭建与服务管理",
   "private": true,
+  "main": "electron/main.js",
   "scripts": {
     "postinstall": "node scripts/setup.js",
     "dev:server": "node server/index.js",
     "dev:client": "vite",
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
-    "build": "vite build",
+    "dev:electron": "concurrently \"vite\" \"wait-on http://localhost:5566 && electron .\"",
+    "build:web": "vite build",
+    "build:win": "npm run build:web && electron-builder --win",
+    "build:mac": "npm run build:web && electron-builder --mac",
+    "build:linux": "npm run build:web && electron-builder --linux",
     "start": "node server/index.js --production"
   },
   "dependencies": {
@@ -32,6 +37,54 @@
     "pinia": "^2.1.7",
     "xterm": "^5.3.0",
     "xterm-addon-fit": "^0.8.0",
-    "concurrently": "^8.2.2"
+    "concurrently": "^8.2.2",
+    "electron": "^33.3.1",
+    "electron-builder": "^25.1.8",
+    "wait-on": "^8.0.2"
+  },
+  "build": {
+    "appId": "net.microi.openclaw",
+    "productName": "Microi.OpenClaw",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "server/**/*",
+      "scripts/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dist",
+        "to": "dist"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "electron/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "installerLanguages": ["zh_CN", "en_US"],
+      "shortcutName": "Microi.OpenClaw"
+    },
+    "mac": {
+      "target": ["dmg"],
+      "icon": "electron/icon.png",
+      "category": "public.app-category.developer-tools"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "icon": "electron/icon.png",
+      "category": "Development"
+    }
   }
 }

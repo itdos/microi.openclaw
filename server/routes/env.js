@@ -80,40 +80,112 @@ router.get('/check', async (req, res) => {
 router.post('/install', async (req, res) => {
   const { component } = req.body
   const pythonPath = await getPythonPath() || 'python'
-  const pipPath = await getPipPath() || 'pip'
+
+  /** 辅助: 提取错误信息 */
+  function extractError(err) {
+    return err.stderr || (err.error && err.error.message) || err.message || '安装失败'
+  }
+
+  /** 辅助: 运行 python -m pip ... */
+  function pipExec(args, opts = {}) {
+    return execAsync(`${pythonPath} -m pip ${args}`, { timeout: 300000, ...opts })
+  }
 
   try {
     let output = ''
     switch (component) {
       case 'python': {
-        // Python 需要用户自行安装，给出指引
-        return res.json({ success: false, message: '请手动安装 Python 3.10+: https://www.python.org/downloads/' })
+        return res.json({ success: false, message: '请手动安装 Python 3.10+: https://www.python.org/downloads/（Windows 安装时请勾选 Add Python to PATH）' })
       }
+
       case 'pip': {
-        const { stdout } = await execAsync(`${pythonPath} -m ensurepip --upgrade`)
-        output = stdout
+        // 先检查 python -m pip 是否已可用
+        try {
+          const { stdout: ver } = await execAsync(`${pythonPath} -m pip --version`)
+          output = `pip 已可用: ${ver}`
+          break
+        } catch {}
+
+        // 尝试 ensurepip
+        if (global.broadcastLog) global.broadcastLog('[INFO] 尝试 python -m ensurepip ...')
+        try {
+          await execAsync(`${pythonPath} -m ensurepip --upgrade`, { timeout: 60000 })
+        } catch (e) {
+          if (global.broadcastLog) global.broadcastLog(`[WARN] ensurepip 失败: ${extractError(e)}`)
+        }
+
+        // 验证
+        try {
+          const { stdout: ver } = await execAsync(`${pythonPath} -m pip --version`)
+          output = ver
+        } catch {
+          return res.json({ success: false, message: 'pip 安装失败。请手动运行: python -m ensurepip --upgrade，或重新安装 Python（确保勾选 pip）' })
+        }
         break
       }
+
       case 'playwright': {
-        const { stdout } = await execAsync(`${pipPath} install playwright`, { cwd: OPENCLAW_DIR })
+        // 先确保 pip 可用
+        try { await execAsync(`${pythonPath} -m pip --version`) } catch {
+          return res.json({ success: false, message: '请先安装 pip（点击上方 pip 的安装按钮）' })
+        }
+        if (global.broadcastLog) global.broadcastLog('[INFO] pip install playwright ...')
+        const { stdout } = await pipExec('install playwright')
         output = stdout
+        // 验证
+        try {
+          const { stdout: ver } = await execAsync(`${pythonPath} -c "import playwright; print(playwright.__version__)"`, { timeout: 15000 })
+          output += `\nPlaywright ${ver}`
+        } catch {}
         break
       }
+
       case 'chromium': {
-        const { stdout } = await execAsync(`${pythonPath} -m playwright install chromium`, { cwd: OPENCLAW_DIR, timeout: 600000 })
+        // 先确保 playwright 已安装
+        try { await execAsync(`${pythonPath} -c "import playwright"`, { timeout: 10000 }) } catch {
+          return res.json({ success: false, message: '请先安装 Playwright（点击上方 Playwright 的安装按钮）' })
+        }
+        if (global.broadcastLog) global.broadcastLog('[INFO] playwright install chromium（可能需要几分钟）...')
+        const { stdout } = await execAsync(`${pythonPath} -m playwright install chromium`, {
+          cwd: OPENCLAW_DIR,
+          timeout: 600000
+        })
         output = stdout
         break
       }
+
       case 'openclaw_deps': {
+        // 确保 OpenClaw 项目已存在，没有则自动克隆
+        if (!fs.existsSync(OPENCLAW_DIR) || !fs.existsSync(path.join(OPENCLAW_DIR, 'main.py'))) {
+          if (global.broadcastLog) global.broadcastLog('[INFO] OpenClaw 目录不存在，正在自动克隆...')
+          try {
+            await execAsync(`git clone https://github.com/miaoxworld/OpenClaw.git "${OPENCLAW_DIR}"`, { timeout: 120000 })
+            if (global.broadcastLog) global.broadcastLog('[INFO] OpenClaw 克隆完成')
+          } catch (cloneErr) {
+            return res.json({ success: false, message: `OpenClaw 克隆失败: ${extractError(cloneErr)}\n请手动执行: git clone https://github.com/miaoxworld/OpenClaw.git "${OPENCLAW_DIR}"` })
+          }
+        }
+
         const reqFile = path.join(OPENCLAW_DIR, 'requirements.txt')
-        if (!fs.existsSync(reqFile)) return res.json({ success: false, message: 'requirements.txt 不存在' })
-        const { stdout } = await execAsync(`${pipPath} install -r requirements.txt`, { cwd: OPENCLAW_DIR, timeout: 300000 })
+        if (!fs.existsSync(reqFile)) {
+          return res.json({ success: false, message: `requirements.txt 不存在。请确认 ${OPENCLAW_DIR} 目录中包含完整的 OpenClaw 项目` })
+        }
+
+        // 先确保 pip 可用
+        try { await execAsync(`${pythonPath} -m pip --version`) } catch {
+          return res.json({ success: false, message: '请先安装 pip（点击上方 pip 的安装按钮）' })
+        }
+
+        if (global.broadcastLog) global.broadcastLog('[INFO] pip install -r requirements.txt ...')
+        const { stdout } = await pipExec(`install -r requirements.txt`, { cwd: OPENCLAW_DIR })
         output = stdout
         break
       }
+
       case 'git': {
         return res.json({ success: false, message: '请手动安装 Git: https://git-scm.com/downloads' })
       }
+
       default:
         return res.json({ success: false, message: '未知组件: ' + component })
     }
@@ -121,7 +193,7 @@ router.post('/install', async (req, res) => {
     if (global.broadcastLog) global.broadcastLog(`[INFO] ${component} 安装完成`)
     res.json({ success: true, output, version: '' })
   } catch (err) {
-    const msg = err.stderr || err.message || '安装失败'
+    const msg = extractError(err)
     if (global.broadcastLog) global.broadcastLog(`[ERROR] ${component} 安装失败: ${msg}`)
     res.json({ success: false, message: msg, output: err.stdout || '' })
   }

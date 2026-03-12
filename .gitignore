@@ -6,6 +6,7 @@ OpenClaw/
 
 # 构建产物
 dist/
+release/
 
 # 运行时配置
 remote.config.json

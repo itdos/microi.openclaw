@@ -6,8 +6,10 @@ const path = require('path')
 const fs = require('fs')
 const os = require('os')
 
-// OpenClaw 项目路径 (microi.openclaw/OpenClaw，npm install 时自动克隆)
-const OPENCLAW_DIR = path.resolve(__dirname, '..', 'OpenClaw')
+// OpenClaw 项目路径
+// Electron 打包模式: 从环境变量读取（存放在用户数据目录）
+// 开发模式: microi.openclaw/OpenClaw
+const OPENCLAW_DIR = process.env.OPENCLAW_DIR || path.resolve(__dirname, '..', 'OpenClaw')
 
 function getOpenClawDir() {
   return OPENCLAW_DIR
@@ -56,6 +58,15 @@ async function getPipPath() {
 
   for (const cmd of ['pip3', 'pip']) {
     if (await commandExists(cmd)) return cmd
+  }
+
+  // 回退: 通过 python -m pip 检测（Windows 上最常见）
+  const pythonPath = await getPythonPath()
+  if (pythonPath) {
+    try {
+      await execAsync(`${pythonPath} -m pip --version`)
+      return `${pythonPath} -m pip`
+    } catch {}
   }
   return null
 }

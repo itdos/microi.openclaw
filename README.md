@@ -14,7 +14,7 @@
 
 ## 📖 简介
 
-`Microi.OpenClaw` 是 [OpenClaw](https://github.com/miaoxworld/OpenClaw) 的 **本地管理控制台**，帮助你在 Windows / macOS / Linux 上：
+`Microi.OpenClaw` 是 [OpenClaw](https://github.com/openclaw/openclaw) 的 **本地管理控制台**，帮助你在 Windows / macOS / Linux 上：
 
 1. **一键安装** Python、Playwright、Chromium 等运行环境
 2. **可视化管理** OpenClaw 服务的启动 / 停止 / 重启
@@ -58,15 +58,17 @@
 
 ```
 microi.openclaw/
-├── OpenClaw/                  # OpenClaw Python 项目（npm install 自动克隆）
+├── electron/                  # Electron 主进程
+│   └── main.js                # 桌面应用入口
+├── OpenClaw/                  # OpenClaw Python 项目（自动克隆）
 │   ├── main.py
 │   ├── config.yaml
 │   └── requirements.txt
 ├── scripts/
-│   └── setup.js               # postinstall 自动克隆脚本
-├── index.html                 # 入口页面
-├── package.json               # 项目配置
-├── vite.config.js             # Vite 构建配置(前端端口5566)
+│   └── setup.js               # 自动克隆脚本
+├── index.html                 # 页面入口
+├── package.json               # 项目配置 + electron-builder 打包配置
+├── vite.config.js             # Vite 构建配置
 │
 ├── src/                       # 前端 (Vue 3 + Element Plus)
 │   ├── main.js                # 入口
@@ -94,31 +96,38 @@ microi.openclaw/
 │       ├── remote.js          # 远程连接
 │       └── action.js          # 快捷操作
 │
-└── dist/                      # 前端构建产物(生产模式)
+├── dist/                      # 前端构建产物
+└── release/                   # 安装包输出目录
 ```
 
 ---
 
 ## 🚀 快速开始
 
-### 前提条件
+### 普通用户（推荐）
 
-- **Node.js** >= 18.0（[下载地址](https://nodejs.org/)）
-- **Git**（[下载地址](https://git-scm.com/downloads)）
+直接下载安装包，双击安装即可使用，无需任何编程知识：
 
-> Python 不需要手动安装，管理界面中会引导你完成。
+| 平台 | 下载 |
+|---|---|
+| Windows | [Microi.OpenClaw-Setup.exe](https://gitee.com/microi-net/microi.openclaw/releases) |
+| macOS | [Microi.OpenClaw.dmg](https://gitee.com/microi-net/microi.openclaw/releases) |
+| Linux | [Microi.OpenClaw.AppImage](https://gitee.com/microi-net/microi.openclaw/releases) |
 
-### 一键启动
+安装后打开应用，即可看到管理界面。
 
-克隆到本地后，只需一条命令：
+### 开发者
+
+如果你想从源码运行或参与开发：
 
 ```bash
-npm install && npm run dev
+git clone https://gitee.com/microi-net/microi.openclaw.git
+cd microi.openclaw
+npm install
+npm run dev
 ```
 
-浏览器打开 `http://localhost:5566`，即可看到管理界面。
-
-> `npm install` 会自动将 OpenClaw Python 项目克隆到 `microi.openclaw/OpenClaw/` 目录下，无需手动准备。
+> `npm install` 会自动将 OpenClaw Python 项目克隆到 `OpenClaw/` 目录下。
 
 ### 首次使用
 
@@ -130,31 +139,26 @@ npm install && npm run dev
 
 ### 目录结构
 
-```
-microi.openclaw/
-├── OpenClaw/              ← OpenClaw Python 项目（npm install 时自动克隆）
-│   ├── main.py
-│   ├── config.yaml
-│   └── requirements.txt
-├── server/                ← 后端服务
-├── src/                   ← 前端源码
-├── package.json
-└── ...
-```
+安装后 OpenClaw 项目会保存在用户数据目录下（安装包模式）或项目内部（源码模式）。
 
 ---
 
-## 📦 生产模式部署
+## 📦 构建安装包
+
+开发者可自行构建各平台安装包：
 
 ```bash
-# 构建前端
-npm run build
+# 构建 Windows 安装包 (.exe)
+npm run build:win
 
-# 以生产模式启动（后端 + 静态文件）
-npm start
+# 构建 macOS 安装包 (.dmg)
+npm run build:mac
+
+# 构建 Linux 安装包 (.AppImage)
+npm run build:linux
 ```
 
-生产模式下只需启动一个端口（5567），后端会同时托管前端静态文件。
+构建产物输出到 `release/` 目录。
 
 ---
 
@@ -205,6 +209,7 @@ npm start
 
 | 层级 | 技术 | 说明 |
 |---|---|---|
+| 桌面框架 | Electron 33 | 跨平台桌面应用 |
 | 前端框架 | Vue 3 + Vite | 现代化前端工具链 |
 | UI 组件 | Element Plus | 企业级组件库 |
 | 状态管理 | Pinia | 轻量状态管理 |
@@ -257,22 +262,11 @@ pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
 
 ### Q: 启动 OpenClaw 报错"找不到 main.py"？
 
-请确认 `microi.openclaw/OpenClaw/` 目录存在且包含 `main.py`。如果不存在，运行以下命令手动克隆：
-
-```bash
-cd microi.openclaw
-git clone https://github.com/miaoxworld/OpenClaw.git OpenClaw
-```
+安装包模式下，首次启动会自动克隆 OpenClaw 项目。如果失败，可在 **环境管理** 页面中点击安装 OpenClaw 依赖，会自动重新克隆。
 
 ### Q: 如何修改 OpenClaw 项目路径？
 
-编辑 `server/utils.js`，修改 `OPENCLAW_DIR` 变量：
-
-```javascript
-const OPENCLAW_DIR = path.resolve(__dirname, '..', 'OpenClaw')
-// 改为你的实际路径，例如：
-// const OPENCLAW_DIR = 'D:\\Projects\\OpenClaw'
-```
+设置环境变量 `OPENCLAW_DIR` 指向你的 OpenClaw 项目路径即可。开发者也可直接编辑 `server/utils.js`。
 
 ### Q: macOS 上 Playwright 安装失败？
 
@@ -287,8 +281,11 @@ xcode-select --install
 ## 🔧 开发命令
 
 ```bash
-# 同时启动前端 + 后端（推荐开发使用）
+# 同时启动前端 + 后端（Web 开发模式）
 npm run dev
+
+# Electron 开发模式（桌面窗口）
+npm run dev:electron
 
 # 仅启动后端
 npm run dev:server
@@ -297,9 +294,12 @@ npm run dev:server
 npm run dev:client
 
 # 构建前端
-npm run build
+npm run build:web
 
-# 生产模式运行
+# 构建 Windows 安装包
+npm run build:win
+
+# 生产模式运行（不打包）
 npm start
 ```
 

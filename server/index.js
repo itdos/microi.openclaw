@@ -20,13 +20,18 @@ const actionRouter = require('./routes/action')
 
 const app = express()
 const PORT = process.env.PORT || 5567
+const isElectron = !!process.versions.electron
+const isProduction = process.argv.includes('--production') || isElectron
 
 app.use(cors())
 app.use(express.json())
 
-// 生产模式：提供前端静态文件
-if (process.argv.includes('--production')) {
-  const distPath = path.join(__dirname, '..', 'dist')
+// 生产/Electron 模式：提供前端静态文件
+if (isProduction) {
+  // Electron 打包后 dist 在 resources 目录中
+  const distPath = isElectron && process.resourcesPath
+    ? path.join(process.resourcesPath, 'dist')
+    : path.join(__dirname, '..', 'dist')
   if (fs.existsSync(distPath)) {
     app.use(express.static(distPath))
   }
@@ -67,10 +72,13 @@ function broadcastOutput(message) {
 global.broadcastLog = broadcastLog
 global.broadcastOutput = broadcastOutput
 
-// 生产模式的 SPA fallback
-if (process.argv.includes('--production')) {
+// 生产/Electron 模式的 SPA fallback
+if (isProduction) {
+  const distPath = isElectron && process.resourcesPath
+    ? path.join(process.resourcesPath, 'dist')
+    : path.join(__dirname, '..', 'dist')
   app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, '..', 'dist', 'index.html'))
+    res.sendFile(path.join(distPath, 'index.html'))
   })
 }
 
