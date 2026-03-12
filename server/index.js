@@ -17,6 +17,7 @@ const remoteRouter = require('./routes/remote')
 const statusRouter = require('./routes/status')
 const machineRouter = require('./routes/machine')
 const actionRouter = require('./routes/action')
+const chatRouter = require('./routes/chat')
 
 const app = express()
 const PORT = process.env.PORT || 5567
@@ -46,6 +47,52 @@ app.use('/api/remote', remoteRouter)
 app.use('/api/status', statusRouter)
 app.use('/api/machine-info', machineRouter)
 app.use('/api/action', actionRouter)
+app.use('/api/chat', chatRouter)
+
+// 网络信息API（内网IP+外网IP+端口+当前模型）
+app.get('/api/network-info', async (req, res) => {
+  const os = require('os')
+  const fs = require('fs')
+  const path = require('path')
+
+  // 内网 IP
+  let lanIp = '127.0.0.1'
+  const ifaces = os.networkInterfaces()
+  for (const name of Object.keys(ifaces)) {
+    for (const iface of ifaces[name]) {
+      if (iface.family === 'IPv4' && !iface.internal) { lanIp = iface.address; break }
+    }
+  }
+
+  // 外网 IP（通过公共 API 获取）
+  let wanIp = ''
+  try {
+    const http = require('http')
+    wanIp = await new Promise((resolve) => {
+      const r = http.get('http://ifconfig.me/ip', { timeout: 3000 }, (resp) => {
+        let d = ''; resp.on('data', c => d += c); resp.on('end', () => resolve(d.trim()))
+      })
+      r.on('error', () => resolve(''))
+      r.on('timeout', () => { r.destroy(); resolve('') })
+    })
+  } catch { /* ignore */ }
+
+  // 当前端口
+  const port = server.address()?.port || PORT
+
+  // 当前模型
+  let model = ''
+  try {
+    const { OPENCLAW_HOME } = require('./utils')
+    const cfgFile = path.join(OPENCLAW_HOME, 'openclaw.json')
+    if (fs.existsSync(cfgFile)) {
+      const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf-8'))
+      model = cfg.agents?.defaults?.model?.primary || ''
+    }
+  } catch { /* ignore */ }
+
+  res.json({ lanIp, wanIp, port, model })
+})
 
 // 创建HTTP服务器
 const server = http.createServer(app)

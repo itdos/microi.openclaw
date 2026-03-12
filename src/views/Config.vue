@@ -33,7 +33,7 @@
       <div class="config-section">
         <h3 class="sec-title">🤖 AI 模型配置</h3>
         <div class="cfg-row"><span class="cfg-label">Provider</span><el-select v-model="visual.provider" class="cfg-input" placeholder="选择提供商">
-          <el-option label="DeepSeek" value="deepseek" /><el-option label="Qwen (通义千问)" value="qwen" /><el-option label="OpenAI" value="openai" /><el-option label="Anthropic" value="anthropic" /><el-option label="自定义" value="custom" />
+          <el-option label="DeepSeek" value="deepseek" /><el-option label="Qwen (通义千问)" value="qwen" /><el-option label="Ollama 本地" value="ollama" /><el-option label="OpenAI" value="openai" /><el-option label="Anthropic" value="anthropic" /><el-option label="自定义" value="custom" />
         </el-select></div>
         <div class="cfg-row"><span class="cfg-label">API Key</span><el-input v-model="visual.apiKey" class="cfg-input" type="password" show-password placeholder="sk-..." /></div>
         <div class="cfg-row"><span class="cfg-label">Model</span><el-input v-model="visual.model" class="cfg-input" placeholder="deepseek/deepseek-chat" /></div>

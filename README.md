@@ -1,11 +1,12 @@
 # 🦞 Microi.OpenClaw
 
-**OpenClaw 本地管理工具** —— 一键环境搭建 & 服务管理 & 远程连接 Microi 吾码低代码平台
+**OpenClaw 本地管理工具** —— AI 智能助手网关 · 一键环境搭建 · 多模型接入 · 可独立运行/可接入 Microi 平台
 
 <p>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue" />
-  <img src="https://img.shields.io/badge/Node.js-18+-green" />
+  <img src="https://img.shields.io/badge/Node.js-22+-green" />
   <img src="https://img.shields.io/badge/Vue-3.4-brightgreen" />
+  <img src="https://img.shields.io/badge/Electron-33-9cf" />
   <img src="https://img.shields.io/badge/Express-4.x-lightgrey" />
   <img src="https://img.shields.io/badge/license-MIT-orange" />
 </p>
@@ -14,27 +15,30 @@
 
 ## 📖 简介
 
-`Microi.OpenClaw` 是 [OpenClaw](https://github.com/openclaw/openclaw) 的 **本地管理控制台**，帮助你在 Windows / macOS / Linux 上：
+`Microi.OpenClaw` 是 [OpenClaw](https://github.com/openclaw/openclaw) 的 **本地桌面管理工具**（Electron exe），帮助你在 Windows / macOS / Linux 上：
 
-1. **一键安装** Python、Playwright、Chromium 等运行环境
-2. **可视化管理** OpenClaw 服务的启动 / 停止 / 重启
-3. **实时查看** 运行日志和系统资源
-4. **编辑配置** config.yaml（可视化 + YAML 源码双模式）
-5. **远程连接** [Microi 吾码低代码平台](https://microi.net)，实现云端统一管理多节点
+1. **一键安装** Node.js 22 + OpenClaw CLI（全自动，无需手动配置）
+2. **内置 AI 对话** 炫酷聊天界面，输入自然语言即可与 AI 交互
+3. **多模型支持** DeepSeek-V3、通义千问 (Qwen)、Ollama、GPT-4o、Claude 等，一键切换
+4. **可视化管理** OpenClaw Gateway 服务的启动/停止/重启
+5. **实时查看** 运行日志和系统资源（CPU/内存/网络）
+6. **配置编辑** openclaw.json（可视化 + JSON 源码双模式 + 模型模板快选）
+7. **显示 IP+端口** 内网/外网 IP 及服务端口，方便路由器端口映射
+8. **远程连接** [Microi 吾码低代码平台](https://microi.net)，实现云端统一管理多节点
 
-> 💡 本项目可独立使用，也可搭配 **Microi 吾码低代码平台** 实现多节点集中管控。
+> 💡 本项目可 **完全独立运行**（自带 AI 对话和模型配置），也可搭配 **Microi 吾码低代码平台** 实现多节点集中管控。
 
 ---
 
 ## 📸 界面预览
 
-| 主页概览 | 环境管理 | 服务管理 |
+| AI 对话 | 主页概览 | 环境管理 |
 |:---:|:---:|:---:|
-| 系统状态 + 快捷操作 | 一键检测 + 安装依赖 | 启停服务 + 实时输出 |
+| 炫酷聊天框 + 流式输出 | 系统状态 + 快捷操作 | 一键检测 + 自动安装 |
 
-| 配置编辑 | 实时日志 | 远程连接 |
+| 配置编辑 | 服务管理 | 远程连接 |
 |:---:|:---:|:---:|
-| 可视化 / YAML 双模式 | WebSocket 实时推送 | 连接 Microi 平台 |
+| 可视化 / JSON + 模型模板 | 启停 Gateway + 实时输出 | 连接 Microi 平台 |
 
 ---
 
@@ -42,15 +46,18 @@
 
 | 功能 | 说明 |
 |---|---|
-| 📦 环境检测 | 自动检测 Python、pip、Playwright、Chromium、Git 是否已安装 |
-| 🚀 一键安装 | 一键安装所有依赖环境（Playwright + Chromium + requirements.txt） |
-| ▶️ 服务管理 | 启动 / 停止 / 重启 OpenClaw 主进程，显示 PID、运行时间 |
+| 💬 AI 对话 | 内置炫酷聊天界面，自然语言与 AI 实时交互，支持流式输出 (SSE) |
+| 🤖 多模型接入 | 支持 **DeepSeek-V3**、**通义千问 (Qwen)**、**Ollama** 本地模型、GPT-4o、Claude 等 |
+| 📦 环境检测 | 自动检测 Node.js 22+、npm、OpenClaw CLI、Git 是否已安装 |
+| 🚀 一键安装 | 全自动下载安装 Node.js 22 便携版 + `npm install -g openclaw` + MinGit |
+| ▶️ 服务管理 | 启动/停止/重启 OpenClaw Gateway，显示 PID、运行时间、实时输出 |
 | 📋 实时日志 | WebSocket 实时推送日志，支持级别过滤、自动滚动 |
-| ⚙️ 配置编辑 | 可视化编辑 LLM、爬虫、发布、调度配置，也可直接编辑 YAML |
+| ⚙️ 配置编辑 | 可视化编辑模型/Gateway 配置，内置 DeepSeek/Qwen/Ollama/GPT/Claude 模板 |
+| 🌐 网络信息 | 显示内网 IP + 外网 IP + 服务端口，方便路由器端口映射 |
 | 📊 系统监控 | CPU / 内存使用率实时显示 |
 | 🔗 远程连接 | 心跳上报到 Microi 平台，实现多节点统一管理 |
-| 📥 版本更新 | 一键 `git pull` 拉取 OpenClaw 最新代码 |
-| 📁 打开目录 | 在文件管理器中打开 OpenClaw 工作目录 |
+| 📥 版本更新 | 一键 `npm update -g openclaw` 更新 |
+| 🔌 端口自适应 | 端口 5567 被占用时自动尝试下一个（最多 +10） |
 
 ---
 
@@ -59,45 +66,42 @@
 ```
 microi.openclaw/
 ├── electron/                  # Electron 主进程
-│   └── main.js                # 桌面应用入口
-├── OpenClaw/                  # OpenClaw Python 项目（自动克隆）
-│   ├── main.py
-│   ├── config.yaml
-│   └── requirements.txt
-├── scripts/
-│   └── setup.js               # 自动克隆脚本
+│   └── main.js                # 桌面应用入口（端口重试逻辑）
 ├── index.html                 # 页面入口
-├── package.json               # 项目配置 + electron-builder 打包配置
+├── package.json               # 项目配置 + electron-builder 打包
 ├── vite.config.js             # Vite 构建配置
 │
 ├── src/                       # 前端 (Vue 3 + Element Plus)
 │   ├── main.js                # 入口
-│   ├── App.vue                # 根组件(暗色主题)
+│   ├── App.vue                # 根组件 (暗色主题)
 │   ├── router/index.js        # 路由
 │   └── views/
-│       ├── Layout.vue         # 侧边栏布局
-│       ├── Home.vue           # 主页(状态+快捷操作)
+│       ├── Layout.vue         # 侧边栏布局 (含 IP+端口显示)
+│       ├── Chat.vue           # 💬 AI 对话 (炫酷聊天框)
+│       ├── Home.vue           # 主页 (状态+快捷操作)
 │       ├── Environment.vue    # 环境管理
 │       ├── Service.vue        # 服务管理
-│       ├── Config.vue         # 配置编辑
+│       ├── Config.vue         # 配置编辑 (模型模板)
 │       ├── Logs.vue           # 实时日志
 │       └── Remote.vue         # 远程连接
 │
 ├── server/                    # 后端 (Express + WebSocket)
-│   ├── index.js               # 服务入口(端口5567)
-│   ├── utils.js               # 工具函数(路径探测)
+│   ├── index.js               # 服务入口 (端口 5567+)
+│   ├── utils.js               # 工具函数 (Node.js/npm 路径探测)
 │   └── routes/
-│       ├── env.js             # 环境检测与安装
-│       ├── service.js         # 服务启停
-│       ├── config.js          # 配置读写
+│       ├── chat.js            # 💬 AI 对话代理 (转发至 Gateway)
+│       ├── env.js             # 环境检测与自动安装
+│       ├── service.js         # Gateway 启停
+│       ├── config.js          # 配置读写 (openclaw.json)
 │       ├── logs.js            # 日志读取
-│       ├── status.js          # 系统状态
+│       ├── status.js          # 系统状态 + 网络信息
 │       ├── machine.js         # 机器信息
 │       ├── remote.js          # 远程连接
 │       └── action.js          # 快捷操作
 │
 ├── dist/                      # 前端构建产物
 └── release/                   # 安装包输出目录
+    └── Microi.OpenClaw Setup 1.0.0.exe
 ```
 
 ---
@@ -106,19 +110,15 @@ microi.openclaw/
 
 ### 普通用户（推荐）
 
-直接下载安装包，双击安装即可使用，无需任何编程知识：
+直接下载安装包，双击安装即可使用，**无需任何编程知识**：
 
 | 平台 | 下载 |
 |---|---|
-| Windows | [Microi.OpenClaw-Setup.exe](https://gitee.com/microi-net/microi.openclaw/releases) |
-| macOS | [Microi.OpenClaw.dmg](https://gitee.com/microi-net/microi.openclaw/releases) |
-| Linux | [Microi.OpenClaw.AppImage](https://gitee.com/microi-net/microi.openclaw/releases) |
+| Windows | [Microi.OpenClaw Setup 1.0.0.exe](https://gitee.com/microi-net/microi.openclaw/releases) |
 
-安装后打开应用，即可看到管理界面。
+安装后打开应用，进入 **环境管理**，点击 **一键安装全部依赖**，即可自动下载 Node.js 22 和 OpenClaw CLI。
 
 ### 开发者
-
-如果你想从源码运行或参与开发：
 
 ```bash
 git clone https://gitee.com/microi-net/microi.openclaw.git
@@ -127,81 +127,63 @@ npm install
 npm run dev
 ```
 
-> `npm install` 会自动将 OpenClaw Python 项目克隆到 `OpenClaw/` 目录下。
-
 ### 首次使用
 
-1. 打开管理界面后，进入 **环境管理** 页面
-2. 如果 Python 未安装，请先到 [python.org](https://www.python.org/downloads/) 下载安装（Windows 安装时勾选 **Add Python to PATH**）
-3. 点击 **🚀 一键安装全部依赖**，自动安装 Playwright + Chromium + OpenClaw 依赖
-4. 全部显示 ✅ 后，进入 **服务管理** 页面（或主页快捷操作），点击 **▶ 启动**
-5. 查看实时进程输出，确认 OpenClaw 服务正常运行
+1. 打开管理界面，进入 **环境管理** 页面
+2. 点击 **🚀 一键安装全部依赖**（自动下载 Node.js 22 便携版 + OpenClaw CLI）
+3. 全部显示 ✅ 后，进入 **配置编辑** 页面
+4. 选择模型模板（如 DeepSeek V3），填入 API Key，点击保存
+5. 进入 **服务管理** 启动 Gateway，或直接在 **AI 对话** 中与 AI 交互
+6. 侧边栏底部可查看当前 **内网/外网 IP + 端口**，路由器映射时使用
 
-### 目录结构
+### 支持的大模型
 
-安装后 OpenClaw 项目会保存在用户数据目录下（安装包模式）或项目内部（源码模式）。
-
----
-
-## 📦 构建安装包
-
-开发者可自行构建各平台安装包：
-
-```bash
-# 构建 Windows 安装包 (.exe)
-npm run build:win
-
-# 构建 macOS 安装包 (.dmg)
-npm run build:mac
-
-# 构建 Linux 安装包 (.AppImage)
-npm run build:linux
-```
-
-构建产物输出到 `release/` 目录。
+| 模型 | 配置方式 | 说明 |
+|---|---|---|
+| DeepSeek-V3 | 内置模板，填 API Key 即可 | 推荐 · 高性价比国产大模型 |
+| 通义千问 (Qwen) | 内置模板，填 DashScope API Key | 阿里云通义千问 |
+| Ollama 本地模型 | 内置模板，填本地地址 | 完全离线，隐私安全 |
+| GPT-4o | 内置模板，填 OpenAI Key | OpenAI |
+| Claude | 内置模板，填 Anthropic Key | Anthropic |
+| 自定义 | 手动填写 Base URL + Key | 兼容 OpenAI 格式的任意服务 |
 
 ---
 
-## 🔗 搭配 Microi 吾码低代码平台使用
+## ⚙️ 独立运行 vs 接入 Microi 平台
 
-`Microi.OpenClaw` 可以作为 Microi 低代码平台的**本地节点**，实现多台电脑的 OpenClaw 服务由一个平台统一管理。
+### 独立运行（无需 Microi 平台）
 
-### 架构示意
+本工具 **开箱即用**，独立运行时提供以下功能：
+
+- 💬 **AI 对话**：内置聊天框，直接与大模型交互
+- 🤖 **模型配置**：可视化切换 DeepSeek / Qwen / Ollama / GPT / Claude
+- ▶️ **Gateway 管理**：启动/停止/重启/日志查看
+- 📦 **环境自检**：Node.js 22 + npm + OpenClaw CLI + Git
+- 🌐 **网络信息**：显示 IP 和端口，支持路由器端口映射后外网访问
+
+### 接入 Microi 吾码低代码平台
+
+作为 Microi 平台的**本地节点**，实现多节点集中管控：
 
 ```
-                    ┌─────────────────────┐
-                    │  Microi 低代码平台   │
-                    │  (云端 / 内网服务器)  │
-                    │                     │
-                    │  oc_server_node 表   │
-                    │  管理多个节点        │
-                    └─────┬───────┬───────┘
-                          │       │
-              心跳上报     │       │    心跳上报
-                          ▼       ▼
+                    ┌─────────────────────────┐
+                    │    Microi 吾码低代码平台   │
+                    │    (云端 / 内网服务器)      │
+                    │                           │
+                    │    统一管理多个节点         │
+                    └─────┬───────────┬─────────┘
+                          │           │
+              心跳上报     │           │    心跳上报
+                          ▼           ▼
               ┌───────────────┐ ┌───────────────┐
               │ 节点A (Win)    │ │ 节点B (Mac)    │
               │ microi.openclaw│ │ microi.openclaw│
               │ ↓ 管理 ↓      │ │ ↓ 管理 ↓      │
-              │ OpenClaw      │ │ OpenClaw      │
+              │ OpenClaw GW   │ │ OpenClaw GW   │
               └───────────────┘ └───────────────┘
 ```
 
-### 配置步骤
-
-1. **搭建 Microi 平台**：部署 [Microi.net](https://microi.net) 低代码平台
-2. **导入数据库表**：执行 `ai-helper/OpenClaw/sql/oc_tables.sql` 创建管理所需的 13 张数据表
-3. **部署接口引擎**：将 `ai-helper/OpenClaw/apiengine/` 中的 6 个 JS 文件导入 Microi 接口引擎
-4. **部署管理界面**：将 `microi.web/src/views/openclaw/` 下的管理页面部署到 Microi 前端
-5. **本地节点连接**：
-   - 在 `Microi.OpenClaw` 的 **远程连接** 页面填入 Microi 平台地址
-   - 填入节点名称和密钥
-   - 点击 **连接** 开始心跳上报
-6. **平台管理**：在 Microi 管理端即可看到所有在线节点，执行任务调度
-
-### 独立使用（不搭配平台）
-
-如果只需要在**单台电脑**上使用 OpenClaw，无需部署 Microi 平台，直接使用 `Microi.OpenClaw` 的本地管理界面即可完成所有操作。
+在 **远程连接** 页面填入 Microi 平台地址和密钥，即可将本地节点接入平台统一管理。
 
 ---
 
@@ -212,69 +194,27 @@ npm run build:linux
 | 桌面框架 | Electron 33 | 跨平台桌面应用 |
 | 前端框架 | Vue 3 + Vite | 现代化前端工具链 |
 | UI 组件 | Element Plus | 企业级组件库 |
-| 状态管理 | Pinia | 轻量状态管理 |
 | 后端框架 | Express 4 | Node.js Web 框架 |
+| AI 运行时 | OpenClaw | Node.js/TypeScript AI 助手网关 |
 | 实时通信 | ws (WebSocket) | 日志推送 & 进程输出 |
-| 配置解析 | yaml | 读写 config.yaml |
 | 进程管理 | tree-kill | 跨平台进程树终止 |
 | 机器标识 | node-machine-id | 生成机器唯一码 |
-| 终端 | xterm.js | Web 终端渲染（可选） |
 
 ---
 
 ## 📝 配置说明
 
-### 目录关系
+### 配置文件
 
-本工具默认查找 **项目目录下的** `OpenClaw/` 作为 OpenClaw 项目路径（`npm install` 时自动克隆）。如需自定义，修改 `server/utils.js` 中的 `OPENCLAW_DIR`。
+OpenClaw 使用 `~/.openclaw/openclaw.json` 作为全局配置文件，可通过管理界面的 **配置编辑** 页面修改。
 
 ### 端口
 
 | 服务 | 端口 | 说明 |
 |---|---|---|
 | 前端开发 | 5566 | Vite 开发服务器 |
-| 后端 API | 5567 | Express + WebSocket |
-
-### 环境变量
-
-| 变量 | 默认值 | 说明 |
-|---|---|---|
-| `PORT` | 5567 | 后端服务端口 |
-
----
-
-## ❓ 常见问题
-
-### Q: Python 安装按钮显示"请手动安装"？
-
-Python 需要从官网下载安装包，无法通过 pip 自动安装。请前往 https://www.python.org/downloads/ 下载。
-
-**Windows 注意**：安装时请勾选 **"Add Python to PATH"**。
-
-### Q: Playwright 安装 Chromium 很慢？
-
-Playwright 需要下载约 100-200MB 的 Chromium 浏览器。如果网络较慢，可设置 pip 镜像或代理：
-
-```bash
-# 设置pip镜像
-pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
-```
-
-### Q: 启动 OpenClaw 报错"找不到 main.py"？
-
-安装包模式下，首次启动会自动克隆 OpenClaw 项目。如果失败，可在 **环境管理** 页面中点击安装 OpenClaw 依赖，会自动重新克隆。
-
-### Q: 如何修改 OpenClaw 项目路径？
-
-设置环境变量 `OPENCLAW_DIR` 指向你的 OpenClaw 项目路径即可。开发者也可直接编辑 `server/utils.js`。
-
-### Q: macOS 上 Playwright 安装失败？
-
-macOS 可能需要先安装 Xcode 命令行工具：
-
-```bash
-xcode-select --install
-```
+| 管理后端 | 5567+ | Express + WebSocket（占用时自动 +1，最多尝试 10 次） |
+| OpenClaw Gateway | 18789 | OpenClaw AI 网关（可在配置中修改） |
 
 ---
 
@@ -298,10 +238,38 @@ npm run build:web
 
 # 构建 Windows 安装包
 npm run build:win
-
-# 生产模式运行（不打包）
-npm start
 ```
+
+---
+
+## ❓ 常见问题
+
+### Q: 一键安装卡住或失败？
+
+Node.js 22 便携版约 30MB，国内网络可能较慢。程序会自动从 nodejs.org 下载。如果多次失败，可手动安装 Node.js 22 并确保加入 PATH。
+
+### Q: 安装 OpenClaw CLI 失败？
+
+```bash
+# 手动安装
+npm install -g openclaw@latest
+```
+
+### Q: 端口 5567 被占用？
+
+程序会自动尝试 5567 ~ 5576 共 10 个端口。如果全部被占用，请先释放端口。
+
+### Q: 如何使用 Ollama 本地模型？
+
+1. 安装并启动 [Ollama](https://ollama.com/)
+2. 在配置编辑中选择 **Ollama** 模板
+3. 确认 Base URL 为 `http://localhost:11434`
+4. 填入模型名（如 `llama3.1`）
+5. 保存并重启 Gateway
+
+### Q: 如何从外网访问？
+
+侧边栏底部显示当前服务的内网 IP 和端口。在路由器设置端口映射（将外网端口映射到该 IP:端口）即可外网访问。
 
 ---
 
@@ -309,7 +277,7 @@ npm start
 
 | 项目 | 说明 |
 |---|---|
-| [OpenClaw](https://github.com/miaoxworld/OpenClaw) | OpenClaw Python 自动化引擎 |
+| [OpenClaw](https://github.com/openclaw/openclaw) | OpenClaw Node.js AI 智能助手网关 |
 | [Microi.net](https://microi.net) | Microi 吾码低代码平台 |
 
 ---

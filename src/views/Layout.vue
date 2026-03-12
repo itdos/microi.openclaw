@@ -12,9 +12,13 @@
         </div>
       </nav>
       <div class="sidebar-bottom">
+        <div class="network-info" v-if="networkInfo.lanIp">
+          <div class="net-row"><span class="net-label">内网</span><span class="net-val">{{ networkInfo.lanIp }}:{{ networkInfo.port }}</span></div>
+          <div class="net-row" v-if="networkInfo.wanIp"><span class="net-label">外网</span><span class="net-val">{{ networkInfo.wanIp }}:{{ networkInfo.port }}</span></div>
+        </div>
         <div class="status-indicator" :class="serverRunning ? 'running' : 'stopped'">
           <span class="dot"></span>
-          <span>{{ serverRunning ? 'OpenClaw 运行中' : '服务已停止' }}</span>
+          <span>{{ serverRunning ? 'Gateway 运行中' : 'Gateway 已停止' }}</span>
         </div>
       </div>
     </aside>
@@ -26,12 +30,14 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { HomeFilled, Monitor, Setting, Document, Connection, Link } from '@element-plus/icons-vue'
+import { HomeFilled, Monitor, Setting, Document, Connection, Link, ChatLineSquare } from '@element-plus/icons-vue'
 
 const serverRunning = ref(false)
+const networkInfo = ref({ lanIp: '', wanIp: '', port: '' })
 let pollTimer = null
 
 const menus = [
+  { path: '/chat', title: 'AI 对话', icon: 'ChatLineSquare' },
   { path: '/home', title: '主页', icon: 'HomeFilled' },
   { path: '/environment', title: '环境管理', icon: 'Monitor' },
   { path: '/service', title: '服务管理', icon: 'VideoPlay' },
@@ -48,9 +54,18 @@ async function checkStatus() {
   } catch { serverRunning.value = false }
 }
 
+async function loadNetwork() {
+  try {
+    const res = await fetch('/api/network-info')
+    networkInfo.value = await res.json()
+  } catch { /* ignore */ }
+}
+
 onMounted(() => {
   checkStatus()
+  loadNetwork()
   pollTimer = setInterval(checkStatus, 5000)
+  setInterval(loadNetwork, 30000)
 })
 onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 </script>
@@ -66,6 +81,10 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 .nav-item:hover { background: rgba(255,255,255,0.04); color: #d0d4e0; }
 .nav-item.active { background: rgba(249,115,22,0.1); color: #f97316; font-weight: 600; }
 .sidebar-bottom { padding: 12px 16px; border-top: 1px solid rgba(255,255,255,0.06); }
+.network-info { margin-bottom: 8px; padding: 8px 10px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04); }
+.net-row { display: flex; justify-content: space-between; align-items: center; padding: 1px 0; }
+.net-label { font-size: 10px; color: #4b5563; }
+.net-val { font-size: 10px; color: #8b8fa3; font-family: 'Fira Code', 'Consolas', monospace; }
 .status-indicator { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #6b7280; }
 .dot { width: 8px; height: 8px; border-radius: 50%; }
 .status-indicator.running .dot { background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,0.6); }

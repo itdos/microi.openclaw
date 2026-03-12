@@ -144,6 +144,13 @@ router.get('/templates', (req, res) => {
         model: 'claude-opus-4-6',
         baseUrl: '',
         desc: 'Anthropic Claude'
+      },
+      {
+        name: 'Ollama 本地模型',
+        provider: 'openai',
+        model: 'llama3.1',
+        baseUrl: 'http://localhost:11434',
+        desc: '本地运行，完全离线，隐私安全'
       }
     ]
   })
