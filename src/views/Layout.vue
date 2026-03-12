@@ -39,6 +39,7 @@ import { HomeFilled, Monitor, Setting, Document, Connection, Link, ChatLineSquar
 const serverRunning = ref(false)
 const networkInfo = ref({ lanIp: '', wanIp: '', port: '' })
 let pollTimer = null
+let networkTimer = null
 
 const menus = [
   { path: '/chat', title: 'AI 对话', icon: 'ChatLineSquare' },
@@ -69,9 +70,12 @@ onMounted(() => {
   checkStatus()
   loadNetwork()
   pollTimer = setInterval(checkStatus, 5000)
-  setInterval(loadNetwork, 30000)
+  networkTimer = setInterval(loadNetwork, 30000)
 })
-onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+  if (networkTimer) clearInterval(networkTimer)
+})
 </script>
 
 <style scoped>
@@ -93,5 +97,6 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 .dot { width: 8px; height: 8px; border-radius: 50%; }
 .status-indicator.running .dot { background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,0.6); }
 .status-indicator.stopped .dot { background: #ef4444; }
-.main-content { flex: 1; overflow-y: auto; background: #0a0a0f; }
+.main-content { flex: 1; overflow: hidden; background: #0a0a0f; display: flex; flex-direction: column; }
+.main-content :deep(>*) { flex: 1; overflow-y: auto; }
 </style>

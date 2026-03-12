@@ -9,7 +9,7 @@ const fs = require('fs')
 const os = require('os')
 const {
   execAsync, getNodePath, getNpmPath, getGitPath,
-  checkNodeVersion, checkOpenClawInstalled, getVersion,
+  checkNodeVersion, checkOpenClawInstalled, getVersion, getBundledOpenClawCliPath,
   downloadFile, extractZip,
   USER_DATA_DIR, BUNDLED_NODE_DIR, BUNDLED_GIT_DIR
 } = require('../utils')
@@ -141,6 +141,12 @@ router.post('/install', async (req, res) => {
 
       // ────────── OpenClaw CLI ──────────
       case 'openclaw': {
+        // 优先走内置 CLI（离线可用，无需翻墙）
+        const bundledCli = getBundledOpenClawCliPath()
+        if (bundledCli) {
+          return res.json({ success: true, output: '已使用内置 OpenClaw CLI（无需额外安装）', version: 'bundled' })
+        }
+
         const oc = await checkOpenClawInstalled()
         if (oc.installed) {
           return res.json({ success: true, output: `OpenClaw 已安装: ${oc.version}`, version: oc.version })
@@ -161,15 +167,21 @@ router.post('/install', async (req, res) => {
           } catch { /* git config failed, continue anyway */ }
         }
 
-        broadcast('[INFO] 正在通过 npm 安装 OpenClaw（可能需要几分钟）...')
+        broadcast('[INFO] 未检测到内置 CLI，开始在线安装 OpenClaw...')
+        broadcast('[INFO] 已切换 npm registry 到 npmmirror，加速国内网络环境')
         try {
-          const { stdout } = await execAsync(`"${npmPath}" install -g openclaw@latest`, {
-            timeout: 600000,
-            env: { ...process.env, PATH: `${path.dirname(npmPath)}${path.delimiter}${process.env.PATH}` }
+          const installEnv = {
+            ...process.env,
+            PATH: `${path.dirname(npmPath)}${path.delimiter}${process.env.PATH}`,
+            npm_config_registry: 'https://registry.npmmirror.com'
+          }
+          const { stdout } = await execAsync(`"${npmPath}" install -g openclaw@latest --registry=https://registry.npmmirror.com`, {
+            timeout: 180000,
+            env: installEnv
           })
           output = stdout || 'OpenClaw 安装完成'
         } catch (err) {
-          return res.json({ success: false, message: `OpenClaw 安装失败: ${extractError(err)}` })
+          return res.json({ success: false, message: `OpenClaw 安装失败（可能是网络不可达 GitHub）: ${extractError(err)}` })
         }
         break
       }

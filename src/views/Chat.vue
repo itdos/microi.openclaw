@@ -249,13 +249,13 @@ function clearChat() {
   messages.value = []
 }
 
-onMounted(() => {
+onActivated(() => {
   checkGateway()
   pollTimer = setInterval(checkGateway, 8000)
   inputRef.value?.focus()
 })
-
-onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
+onDeactivated(() => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null } })
+onUnmounted(() => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null } })
 </script>
 
 <style scoped>

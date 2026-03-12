@@ -18,7 +18,7 @@
 `Microi.OpenClaw` 是 [OpenClaw](https://github.com/openclaw/openclaw) 的 **本地桌面管理工具**（Electron exe），帮助你在 Windows / macOS / Linux 上：
 
 1. **一键安装** Node.js 22 + OpenClaw CLI（全自动，无需手动配置）
-2. **内置 AI 对话** 炫酷聊天界面，输入自然语言即可与 AI 交互
+2. **内置 AI 对话** 聊天界面输入自然语言即可与 AI 交互
 3. **多模型支持** DeepSeek-V3、通义千问 (Qwen)、Ollama、GPT-4o、Claude 等，一键切换
 4. **可视化管理** OpenClaw Gateway 服务的启动/停止/重启
 5. **实时查看** 运行日志和系统资源（CPU/内存/网络）
@@ -34,6 +34,8 @@
 
 <img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_061555_976.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_061825_143.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_063222_139.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_063240_179.png" style="margin: 5px;" /> 
 
 ---
 
@@ -41,7 +43,7 @@
 
 | 功能 | 说明 |
 |---|---|
-| 💬 AI 对话 | 内置炫酷聊天界面，自然语言与 AI 实时交互，支持流式输出 (SSE) |
+| 💬 AI 对话 | 内置聊天界面，自然语言与 AI 实时交互，支持流式输出 (SSE) |
 | 🤖 多模型接入 | 支持 **DeepSeek-V3**、**通义千问 (Qwen)**、**Ollama** 本地模型、GPT-4o、Claude 等 |
 | 📦 环境检测 | 自动检测 Node.js 22+、npm、OpenClaw CLI、Git 是否已安装 |
 | 🚀 一键安装 | 全自动下载安装 Node.js 22 便携版 + `npm install -g openclaw` + MinGit |
@@ -72,7 +74,7 @@ microi.openclaw/
 │   ├── router/index.js        # 路由
 │   └── views/
 │       ├── Layout.vue         # 侧边栏布局 (含 IP+端口显示)
-│       ├── Chat.vue           # 💬 AI 对话 (炫酷聊天框)
+│       ├── Chat.vue           # 💬 AI 对话 (聊天框)
 │       ├── Home.vue           # 主页 (状态+快捷操作)
 │       ├── Environment.vue    # 环境管理
 │       ├── Service.vue        # 服务管理

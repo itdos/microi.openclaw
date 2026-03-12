@@ -1,0 +1,10 @@
+const u = require('./server/utils')
+const { exec } = require('child_process')
+const p = u.getBundledOpenClawCliPath()
+console.log('cli=', p)
+if (!p) process.exit(0)
+exec(`"${process.execPath}" "${p}" --version`, { timeout: 10000 }, (e, so, se) => {
+  console.log('err=', e ? e.message : 'null')
+  console.log('stdout=', so)
+  console.log('stderr=', se)
+})

@@ -129,35 +129,76 @@ function getBundledOpenClawCliPath() {
       if (fs.existsSync(cliPath)) return cliPath
     }
   } catch { /* openclaw not bundled */ }
+
+  // 兼容打包后无法通过 require.resolve 命中的场景
+  try {
+    const appRoot = process.env.APP_ROOT || process.resourcesPath || path.resolve(__dirname, '..')
+    const pkgPath2 = path.join(appRoot, 'node_modules', 'openclaw', 'package.json')
+    if (fs.existsSync(pkgPath2)) {
+      const pkg2 = JSON.parse(fs.readFileSync(pkgPath2, 'utf-8'))
+      const binEntry2 = typeof pkg2.bin === 'string' ? pkg2.bin : (pkg2.bin?.openclaw || Object.values(pkg2.bin || {})[0])
+      if (binEntry2) {
+        const cliPath2 = path.resolve(path.dirname(pkgPath2), binEntry2)
+        if (fs.existsSync(cliPath2)) return cliPath2
+      }
+    }
+  } catch { /* ignore */ }
+
   return null
 }
 
-/** 检测 openclaw CLI 是否已安装 */
+/** 从 package.json 读取 openclaw 版本（纯文件操作，不 spawn 进程） */
+function readOpenClawVersion(pkgJsonPath) {
+  try {
+    if (!fs.existsSync(pkgJsonPath)) return null
+    const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf-8'))
+    return pkg.version || null
+  } catch { return null }
+}
+
+/** 检测 openclaw CLI 是否已安装（优先文件系统检测，避免 spawn 子进程） */
 async function checkOpenClawInstalled() {
   // 0. 检查项目内置 (bundled) 的 openclaw
   const bundledCli = getBundledOpenClawCliPath()
   if (bundledCli) {
-    try {
-      const nodePath = await getNodePath()
-      if (nodePath) {
-        const { stdout } = await execAsync(`"${nodePath}" "${bundledCli}" --version`, { timeout: 10000 })
-        if (stdout && stdout.trim()) return { installed: true, version: stdout.trim(), bundled: true }
-      }
-    } catch { /* fallthrough */ }
+    // 直接从 package.json 读版本，不 spawn 进程
+    const dir = path.dirname(bundledCli)
+    const pkgPath = path.join(dir, 'package.json')
+    const altPkg = path.resolve(dir, '..', 'package.json')
+    const ver = readOpenClawVersion(pkgPath) || readOpenClawVersion(altPkg)
+    if (ver) return { installed: true, version: ver, bundled: true }
   }
-  // 优先检查内置 Node.js 下的全局模块
-  const bundledNpx = getBundledNpxPath()
-  if (bundledNpx) {
+
+  // 1. 检查内置 Node.js 的全局 node_modules
+  const bundledNpm = getBundledNpmPath()
+  if (bundledNpm) {
     try {
-      const { stdout } = await execAsync(`"${bundledNpx}" openclaw --version`, { timeout: 15000 })
+      // npm root -g 返回全局 node_modules 路径
+      const { stdout } = await execAsync(`"${bundledNpm}" root -g`, { timeout: 5000 })
+      const globalModules = stdout.trim()
+      const ver = readOpenClawVersion(path.join(globalModules, 'openclaw', 'package.json'))
+      if (ver) return { installed: true, version: ver }
+    } catch { /* continue */ }
+  }
+
+  // 2. 系统 PATH 上的 openclaw 命令
+  if (await commandExists('openclaw')) {
+    try {
+      const { stdout } = await execAsync('openclaw --version', { timeout: 5000 })
       if (stdout && stdout.trim()) return { installed: true, version: stdout.trim() }
-    } catch { /* try system */ }
+    } catch { /* continue */ }
   }
-  // 系统 npx
-  try {
-    const { stdout } = await execAsync('npx openclaw --version', { timeout: 15000 })
-    if (stdout && stdout.trim()) return { installed: true, version: stdout.trim() }
-  } catch {}
+
+  // 3. 检查系统 npm 全局 node_modules
+  if (await commandExists('npm')) {
+    try {
+      const { stdout } = await execAsync('npm root -g', { timeout: 5000 })
+      const globalModules = stdout.trim()
+      const ver = readOpenClawVersion(path.join(globalModules, 'openclaw', 'package.json'))
+      if (ver) return { installed: true, version: ver }
+    } catch { /* ignore */ }
+  }
+
   return { installed: false, version: '' }
 }
 

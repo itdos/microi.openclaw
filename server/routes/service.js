@@ -27,17 +27,21 @@ async function startService() {
     return { success: false, message: '服务已在运行中' }
   }
 
-  const npxPath = await getNpxPath()
-  if (!npxPath) {
-    return { success: false, message: 'Node.js 未安装，请先在环境管理中安装 Node.js 和 OpenClaw' }
-  }
-
   // 确保 Node.js 版本够
   const nodePath = await getNodePath()
   if (nodePath) {
     const info = await checkNodeVersion(nodePath)
     if (!info.ok) {
       return { success: false, message: `Node.js 版本过低 (${info.version})，需要 ≥22。请在环境管理中安装 Node.js 22。` }
+    }
+  }
+
+  const bundledCli = getBundledOpenClawCliPath()
+  let npxPath = null
+  if (!bundledCli) {
+    npxPath = await getNpxPath()
+    if (!npxPath) {
+      return { success: false, message: '未检测到 OpenClaw CLI。请先在环境管理中安装 OpenClaw。' }
     }
   }
 
@@ -48,16 +52,15 @@ async function startService() {
       : process.env.PATH
 
     // 优先使用内置 (bundled) 的 openclaw CLI
-    const bundledCli = getBundledOpenClawCliPath()
     const nodePath2 = nodePath || 'node'
     if (bundledCli) {
-      openclawProcess = spawn(nodePath2, [bundledCli, 'gateway', '--verbose'], {
+      openclawProcess = spawn(nodePath2, [bundledCli, 'gateway'], {
         stdio: ['ignore', 'pipe', 'pipe'],
         env: { ...process.env, PATH: envPath },
         shell: false
       })
     } else {
-      openclawProcess = spawn(npxPath, ['openclaw', 'gateway', '--verbose'], {
+      openclawProcess = spawn(npxPath, ['--no-install', 'openclaw', 'gateway'], {
         stdio: ['ignore', 'pipe', 'pipe'],
         env: { ...process.env, PATH: envPath },
         shell: true

@@ -26,9 +26,13 @@ sampleCpu()
 
 // ─── 版本缓存（避免每次请求 spawn 子进程）───
 const versionCache = { nodeVersion: '', openclawVersion: '', lastCheck: 0 }
-const VERSION_TTL = 60000
+const VERSION_TTL = 300000
 
+// 延迟首次刷新，避免启动时阻塞
+let _refreshing = false
 async function refreshVersions() {
+  if (_refreshing) return
+  _refreshing = true
   try {
     const { getNodePath, checkNodeVersion } = require('../utils')
     const np = await getNodePath()
@@ -43,8 +47,9 @@ async function refreshVersions() {
     versionCache.openclawVersion = oc.version || ''
   } catch {}
   versionCache.lastCheck = Date.now()
+  _refreshing = false
 }
-refreshVersions()
+setTimeout(refreshVersions, 2000)
 
 router.get('/', async (req, res) => {
   const processInfo = global.getOpenClawProcess ? global.getOpenClawProcess() : { running: false, pid: null, startTime: null }
