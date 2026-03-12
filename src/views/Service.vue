@@ -1,0 +1,175 @@
+<template>
+  <div class="page">
+    <div class="page-header">
+      <h1 class="title">🚀 服务管理</h1>
+      <p class="subtitle">启动、停止与监控 OpenClaw 服务进程</p>
+    </div>
+
+    <!-- 服务状态大卡片 -->
+    <div class="service-status-card" :class="serviceRunning ? 'running' : 'stopped'">
+      <div class="service-main">
+        <div class="service-indicator">
+          <span :class="'big-dot ' + (serviceRunning ? 'running' : 'stopped')"></span>
+        </div>
+        <div class="service-info">
+          <div class="service-name">OpenClaw 主服务</div>
+          <div class="service-state">{{ serviceRunning ? '● 运行中' : '○ 已停止' }}</div>
+          <div class="service-pid" v-if="serviceRunning">PID: {{ servicePid }} | 运行时间: {{ uptime }}</div>
+        </div>
+      </div>
+      <div class="service-actions">
+        <el-button v-if="!serviceRunning" class="action-btn start" @click="handleAction('start')" :loading="actionLoading">▶ 启动</el-button>
+        <el-button v-if="serviceRunning" class="action-btn stop" @click="handleAction('stop')" :loading="actionLoading">⏹ 停止</el-button>
+        <el-button v-if="serviceRunning" class="action-btn restart" @click="handleAction('restart')" :loading="actionLoading">🔄 重启</el-button>
+      </div>
+    </div>
+
+    <!-- 进程资源监控 -->
+    <div class="section" v-if="serviceRunning">
+      <h3 class="section-title">📊 资源占用</h3>
+      <div class="metrics-row">
+        <div class="metric-card">
+          <div class="metric-label">CPU 使用</div>
+          <el-progress type="dashboard" :percentage="metrics.cpu" :width="90" :stroke-width="6" :color="barColor(metrics.cpu)" />
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">内存使用</div>
+          <el-progress type="dashboard" :percentage="metrics.memory" :width="90" :stroke-width="6" :color="barColor(metrics.memory)" />
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">线程数</div>
+          <div class="metric-big-val">{{ metrics.threads || 0 }}</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">网络连接</div>
+          <div class="metric-big-val">{{ metrics.connections || 0 }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 最近运行输出 -->
+    <div class="section">
+      <h3 class="section-title">📋 进程输出</h3>
+      <div class="process-output" ref="outputRef">
+        <div v-for="(line, i) in processOutput" :key="i" :class="'output-line ' + classifyLine(line)">{{ line }}</div>
+        <div v-if="!processOutput.length" class="empty">服务未运行，暂无输出</div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
+import { ElMessage } from 'element-plus'
+
+const serviceRunning = ref(false)
+const servicePid = ref(0)
+const uptime = ref('')
+const actionLoading = ref(false)
+const metrics = reactive({ cpu: 0, memory: 0, threads: 0, connections: 0 })
+const processOutput = ref([])
+const outputRef = ref(null)
+let pollTimer = null
+let wsConnection = null
+
+function barColor(val) { return val >= 90 ? '#ef4444' : val >= 70 ? '#f59e0b' : '#22c55e' }
+function classifyLine(line) {
+  if (/error|exception|traceback/i.test(line)) return 'error'
+  if (/warn/i.test(line)) return 'warning'
+  if (/success|started|完成/i.test(line)) return 'success'
+  return 'info'
+}
+
+async function loadStatus() {
+  try {
+    const res = await fetch('/api/status')
+    const data = await res.json()
+    serviceRunning.value = data.openclaw_running || false
+    servicePid.value = data.openclaw_pid || 0
+    uptime.value = data.uptime || ''
+    if (data.metrics) Object.assign(metrics, data.metrics)
+  } catch { /* ignore */ }
+}
+
+async function handleAction(action) {
+  actionLoading.value = true
+  processOutput.value.push(`[系统] 正在${action === 'start' ? '启动' : action === 'stop' ? '停止' : '重启'}服务...`)
+  try {
+    const res = await fetch('/api/service/' + action, { method: 'POST' })
+    const data = await res.json()
+    if (data.success) {
+      ElMessage.success(data.message || '操作成功')
+      processOutput.value.push(`[系统] ${data.message || '操作完成'}`)
+    } else {
+      ElMessage.error(data.message || '操作失败')
+      processOutput.value.push(`[错误] ${data.message || '操作失败'}`)
+    }
+    setTimeout(loadStatus, 2000)
+  } catch (e) { ElMessage.error('请求失败: ' + e.message) }
+  finally { actionLoading.value = false; scrollOutput() }
+}
+
+function connectWebSocket() {
+  try {
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    wsConnection = new WebSocket(`${protocol}//${location.host}/ws/output`)
+    wsConnection.onmessage = (event) => {
+      processOutput.value.push(event.data)
+      if (processOutput.value.length > 500) processOutput.value.splice(0, 100)
+      scrollOutput()
+    }
+    wsConnection.onclose = () => { setTimeout(connectWebSocket, 3000) }
+  } catch { /* ignore */ }
+}
+
+function scrollOutput() {
+  nextTick(() => { if (outputRef.value) outputRef.value.scrollTop = outputRef.value.scrollHeight })
+}
+
+onMounted(() => {
+  loadStatus()
+  connectWebSocket()
+  pollTimer = setInterval(loadStatus, 5000)
+})
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+  if (wsConnection) wsConnection.close()
+})
+</script>
+
+<style scoped>
+.page { padding: 24px 28px; }
+.page-header { margin-bottom: 24px; }
+.title { font-size: 22px; font-weight: 700; color: #f0f0f5; margin: 0; }
+.subtitle { font-size: 13px; color: #6b7280; margin-top: 4px; }
+
+.service-status-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 24px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+.service-status-card.running { border-color: rgba(34,197,94,0.2); box-shadow: 0 0 20px rgba(34,197,94,0.05); }
+.service-main { display: flex; align-items: center; gap: 16px; }
+.big-dot { width: 16px; height: 16px; border-radius: 50%; display: block; }
+.big-dot.running { background: #22c55e; box-shadow: 0 0 12px rgba(34,197,94,0.6); animation: pulse 2s infinite; }
+.big-dot.stopped { background: #6b7280; }
+.service-name { font-size: 18px; font-weight: 700; color: #f0f0f5; }
+.service-state { font-size: 13px; color: #8b8fa3; }
+.service-pid { font-size: 11px; color: #6b7280; margin-top: 2px; }
+.service-actions { display: flex; gap: 10px; }
+.action-btn { border-radius: 10px !important; font-weight: 600 !important; padding: 8px 20px !important; border: none !important; }
+.action-btn.start { background: rgba(34,197,94,0.15) !important; color: #22c55e !important; }
+.action-btn.stop { background: rgba(239,68,68,0.15) !important; color: #ef4444 !important; }
+.action-btn.restart { background: rgba(59,130,246,0.15) !important; color: #3b82f6 !important; }
+
+.section { margin-bottom: 24px; }
+.section-title { font-size: 14px; font-weight: 600; color: #d0d4e0; margin-bottom: 14px; }
+.metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.metric-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 18px; text-align: center; }
+.metric-label { font-size: 12px; color: #6b7280; margin-bottom: 10px; }
+.metric-big-val { font-size: 28px; font-weight: 800; color: #f0f0f5; }
+
+.process-output { background: rgba(0,0,0,0.3); border-radius: 10px; padding: 14px; max-height: 350px; overflow-y: auto; font-family: 'Fira Code', 'Consolas', monospace; font-size: 12px; }
+.output-line { padding: 1px 0; color: #8b8fa3; }
+.output-line.error { color: #ef4444; }
+.output-line.warning { color: #f59e0b; }
+.output-line.success { color: #22c55e; }
+.empty { text-align: center; padding: 20px; color: #4b5563; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+</style>

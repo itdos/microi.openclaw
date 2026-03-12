@@ -1,0 +1,22 @@
+import { createRouter, createWebHashHistory } from 'vue-router'
+
+const routes = [
+  {
+    path: '/',
+    component: () => import('@/views/Layout.vue'),
+    redirect: '/home',
+    children: [
+      { path: 'home', name: 'home', component: () => import('@/views/Home.vue'), meta: { title: '主页' } },
+      { path: 'environment', name: 'environment', component: () => import('@/views/Environment.vue'), meta: { title: '环境管理' } },
+      { path: 'service', name: 'service', component: () => import('@/views/Service.vue'), meta: { title: '服务管理' } },
+      { path: 'config', name: 'config', component: () => import('@/views/Config.vue'), meta: { title: '配置编辑' } },
+      { path: 'logs', name: 'logs', component: () => import('@/views/Logs.vue'), meta: { title: '实时日志' } },
+      { path: 'remote', name: 'remote', component: () => import('@/views/Remote.vue'), meta: { title: '远程连接' } }
+    ]
+  }
+]
+
+export default createRouter({
+  history: createWebHashHistory(),
+  routes
+})

@@ -1,0 +1,137 @@
+<template>
+  <div class="page">
+    <div class="page-header">
+      <h1 class="title">📦 环境管理</h1>
+      <p class="subtitle">检测与安装 Python、Playwright、依赖包等</p>
+    </div>
+
+    <div class="env-list">
+      <div v-for="item in envItems" :key="item.key" class="env-card">
+        <div class="env-left">
+          <span class="env-icon">{{ item.icon }}</span>
+          <div>
+            <div class="env-name">{{ item.name }}</div>
+            <div class="env-desc">{{ item.desc }}</div>
+          </div>
+        </div>
+        <div class="env-right">
+          <span :class="'env-status ' + (item.status === 'installed' ? 'ok' : item.status === 'checking' ? 'checking' : 'missing')">
+            {{ item.status === 'installed' ? '✅ ' + (item.version || '已安装') : item.status === 'checking' ? '⏳ 检测中' : '❌ 未安装' }}
+          </span>
+          <el-button v-if="item.status !== 'installed'" size="small" class="install-btn" @click="installItem(item)" :loading="item.installing">
+            安装
+          </el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 一键安装全部 -->
+    <div class="section">
+      <el-button class="full-install-btn" @click="installAll" :loading="installingAll" :disabled="allInstalled">
+        🚀 一键安装全部依赖
+      </el-button>
+    </div>
+
+    <!-- 安装输出 -->
+    <div class="section" v-if="installOutput.length">
+      <h3 class="section-title">📋 安装日志</h3>
+      <div class="install-log" ref="logRef">
+        <div v-for="(line, i) in installOutput" :key="i" class="log-line">{{ line }}</div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, computed, onMounted, nextTick } from 'vue'
+import { ElMessage } from 'element-plus'
+
+const envItems = reactive([
+  { key: 'python', name: 'Python 3.10+', desc: 'Python 运行环境', icon: '🐍', status: 'checking', version: '', installing: false },
+  { key: 'pip', name: 'pip', desc: 'Python 包管理器', icon: '📦', status: 'checking', version: '', installing: false },
+  { key: 'playwright', name: 'Playwright', desc: '浏览器自动化框架', icon: '🎭', status: 'checking', version: '', installing: false },
+  { key: 'chromium', name: 'Chromium 浏览器', desc: 'Playwright 使用的浏览器', icon: '🌐', status: 'checking', version: '', installing: false },
+  { key: 'openclaw_deps', name: 'OpenClaw 依赖', desc: 'requirements.txt 中的所有依赖', icon: '🦞', status: 'checking', version: '', installing: false },
+  { key: 'git', name: 'Git', desc: '版本控制工具', icon: '📂', status: 'checking', version: '', installing: false }
+])
+
+const installOutput = ref([])
+const installingAll = ref(false)
+const logRef = ref(null)
+
+const allInstalled = computed(() => envItems.every(i => i.status === 'installed'))
+
+async function checkEnvironment() {
+  try {
+    const res = await fetch('/api/env/check')
+    const data = await res.json()
+    envItems.forEach(item => {
+      if (data[item.key]) {
+        item.status = data[item.key].installed ? 'installed' : 'missing'
+        item.version = data[item.key].version || ''
+      } else { item.status = 'missing' }
+    })
+  } catch { envItems.forEach(item => { item.status = 'missing' }) }
+}
+
+async function installItem(item) {
+  item.installing = true
+  installOutput.value.push(`[INFO] 开始安装 ${item.name}...`)
+  try {
+    const res = await fetch('/api/env/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ component: item.key }) })
+    const data = await res.json()
+    if (data.success) {
+      installOutput.value.push(`[SUCCESS] ${item.name} 安装成功`)
+      item.status = 'installed'
+      item.version = data.version || ''
+      ElMessage.success(`${item.name} 安装成功`)
+    } else {
+      installOutput.value.push(`[ERROR] ${item.name} 安装失败: ${data.message}`)
+      ElMessage.error(`${item.name} 安装失败`)
+    }
+    if (data.output) installOutput.value.push(...data.output.split('\n'))
+  } catch (e) { installOutput.value.push(`[ERROR] 安装请求失败: ${e.message}`) }
+  finally { item.installing = false; scrollLog() }
+}
+
+async function installAll() {
+  installingAll.value = true
+  for (const item of envItems) {
+    if (item.status !== 'installed') await installItem(item)
+  }
+  installingAll.value = false
+}
+
+function scrollLog() {
+  nextTick(() => { if (logRef.value) logRef.value.scrollTop = logRef.value.scrollHeight })
+}
+
+onMounted(checkEnvironment)
+</script>
+
+<style scoped>
+.page { padding: 24px 28px; }
+.page-header { margin-bottom: 24px; }
+.title { font-size: 22px; font-weight: 700; color: #f0f0f5; margin: 0; }
+.subtitle { font-size: 13px; color: #6b7280; margin-top: 4px; }
+
+.env-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.env-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; }
+.env-left { display: flex; align-items: center; gap: 12px; }
+.env-icon { font-size: 24px; }
+.env-name { font-size: 14px; font-weight: 600; color: #f0f0f5; }
+.env-desc { font-size: 11px; color: #6b7280; }
+.env-right { display: flex; align-items: center; gap: 12px; }
+.env-status { font-size: 12px; }
+.env-status.ok { color: #22c55e; }
+.env-status.missing { color: #ef4444; }
+.env-status.checking { color: #f59e0b; }
+.install-btn { background: rgba(249,115,22,0.1) !important; color: #f97316 !important; border: 1px solid rgba(249,115,22,0.3) !important; border-radius: 8px !important; }
+
+.full-install-btn { width: 100%; background: linear-gradient(135deg, #ef4444, #f97316) !important; color: #fff !important; border: none !important; border-radius: 12px !important; padding: 14px !important; font-size: 15px !important; font-weight: 600; box-shadow: 0 4px 15px rgba(239,68,68,0.3); }
+
+.section { margin-bottom: 20px; }
+.section-title { font-size: 14px; font-weight: 600; color: #d0d4e0; margin-bottom: 10px; }
+.install-log { background: rgba(0,0,0,0.3); border-radius: 10px; padding: 14px; max-height: 300px; overflow-y: auto; font-family: 'Fira Code', 'Consolas', monospace; font-size: 12px; }
+.log-line { padding: 1px 0; color: #8b8fa3; }
+</style>

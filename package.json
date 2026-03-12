@@ -1,0 +1,37 @@
+{
+  "name": "microi.openclaw",
+  "version": "1.0.0",
+  "description": "OpenClaw 本地服务端管理工具 - 一键环境搭建与服务管理",
+  "private": true,
+  "scripts": {
+    "postinstall": "node scripts/setup.js",
+    "dev:server": "node server/index.js",
+    "dev:client": "vite",
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "build": "vite build",
+    "start": "node server/index.js --production"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "ws": "^8.16.0",
+    "yaml": "^2.3.4",
+    "chokidar": "^3.5.3",
+    "tree-kill": "^1.2.2",
+    "node-machine-id": "^1.1.12",
+    "axios": "^1.6.7",
+    "systeminformation": "^5.21.22"
+  },
+  "devDependencies": {
+    "vue": "^3.4.15",
+    "vite": "^5.0.12",
+    "@vitejs/plugin-vue": "^5.0.3",
+    "element-plus": "^2.5.6",
+    "@element-plus/icons-vue": "^2.3.1",
+    "vue-router": "^4.2.5",
+    "pinia": "^2.1.7",
+    "xterm": "^5.3.0",
+    "xterm-addon-fit": "^0.8.0",
+    "concurrently": "^8.2.2"
+  }
+}
