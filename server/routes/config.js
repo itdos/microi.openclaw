@@ -1,78 +1,105 @@
 /**
- * config.yaml 读写
+ * OpenClaw 配置读写（~/.openclaw/openclaw.json）
  */
 const express = require('express')
 const router = express.Router()
 const fs = require('fs')
 const path = require('path')
-const YAML = require('yaml')
-const { OPENCLAW_DIR } = require('../utils')
+const os = require('os')
+const { OPENCLAW_HOME } = require('../utils')
 
-const CONFIG_FILE = path.join(OPENCLAW_DIR, 'config.yaml')
-const CONFIG_EXAMPLE = path.join(OPENCLAW_DIR, 'config.example.yaml')
+const CONFIG_FILE = path.join(OPENCLAW_HOME, 'openclaw.json')
+
+// 默认 DeepSeek 配置模板
+const DEEPSEEK_TEMPLATE = {
+  auth: {
+    profiles: {
+      'deepseek:default': {
+        provider: 'deepseek',
+        mode: 'api_key',
+        apiKey: ''
+      }
+    }
+  },
+  agents: {
+    defaults: {
+      model: {
+        primary: 'deepseek/deepseek-chat'
+      }
+    }
+  }
+}
 
 // GET /api/config - 读取配置
 router.get('/', (req, res) => {
   try {
-    let filePath = CONFIG_FILE
-    if (!fs.existsSync(filePath)) {
-      filePath = CONFIG_EXAMPLE
+    if (!fs.existsSync(CONFIG_FILE)) {
+      return res.json({ json: JSON.stringify(DEEPSEEK_TEMPLATE, null, 2), parsed: DEEPSEEK_TEMPLATE, isDefault: true })
     }
-    if (!fs.existsSync(filePath)) {
-      return res.json({ yaml: '', parsed: {} })
-    }
-    const content = fs.readFileSync(filePath, 'utf-8')
+    const content = fs.readFileSync(CONFIG_FILE, 'utf-8')
     let parsed = {}
-    try { parsed = YAML.parse(content) || {} } catch { /* ignore */ }
-    res.json({ yaml: content, parsed })
+    try { parsed = JSON.parse(content) || {} } catch { /* ignore */ }
+    res.json({ json: content, parsed, isDefault: false })
   } catch (e) {
-    res.json({ yaml: '', parsed: {}, error: e.message })
+    res.json({ json: '', parsed: {}, error: e.message })
   }
 })
 
 // POST /api/config - 保存配置
 router.post('/', (req, res) => {
   try {
-    const { yaml: yamlContent, config } = req.body
+    const { json: jsonContent, config } = req.body
     let content = ''
-    if (yamlContent) {
-      content = yamlContent
+
+    if (jsonContent) {
+      // 验证 JSON 格式
+      JSON.parse(jsonContent)
+      content = jsonContent
     } else if (config) {
-      // 从可视化编辑器构建 YAML
-      // 先读取现有配置作为基础
+      // 从可视化编辑器构建
       let base = {}
       if (fs.existsSync(CONFIG_FILE)) {
-        try { base = YAML.parse(fs.readFileSync(CONFIG_FILE, 'utf-8')) || {} } catch { /* ignore */ }
-      } else if (fs.existsSync(CONFIG_EXAMPLE)) {
-        try { base = YAML.parse(fs.readFileSync(CONFIG_EXAMPLE, 'utf-8')) || {} } catch { /* ignore */ }
+        try { base = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf-8')) || {} } catch { /* ignore */ }
       }
-      // 合并可视化编辑的字段
-      if (config.llm) {
-        base.llm = { ...base.llm, ...config.llm }
-      }
-      if (config.crawler) {
-        base.crawler = base.crawler || {}
-        if (config.crawler.urls && typeof config.crawler.urls === 'string') {
-          base.crawler.urls = config.crawler.urls.split('\n').filter(Boolean)
+
+      // 合并模型配置
+      if (config.provider || config.apiKey || config.model) {
+        base.auth = base.auth || {}
+        base.auth.profiles = base.auth.profiles || {}
+
+        const provider = config.provider || 'deepseek'
+        const profileKey = `${provider}:default`
+        base.auth.profiles[profileKey] = {
+          provider: provider,
+          mode: 'api_key',
+          apiKey: config.apiKey || ''
         }
-        if (config.crawler.depth) base.crawler.depth = config.crawler.depth
-        if (config.crawler.interval) base.crawler.interval = config.crawler.interval
-      }
-      if (config.publish) {
-        base.publish = { ...base.publish, ...config.publish }
-      }
-      if (config.schedule) {
-        base.schedule = base.schedule || {}
-        if (config.schedule.run_times) {
-          try { base.schedule.run_times = JSON.parse(config.schedule.run_times) } catch { /* ignore */ }
+        // 如果 provider 需要自定义 baseUrl
+        if (config.baseUrl) {
+          base.auth.profiles[profileKey].baseUrl = config.baseUrl
+        }
+
+        base.agents = base.agents || {}
+        base.agents.defaults = base.agents.defaults || {}
+        base.agents.defaults.model = {
+          primary: `${provider}/${config.model || 'deepseek-chat'}`
         }
       }
-      content = YAML.stringify(base, { indent: 2 })
+
+      // 合并 Gateway 配置
+      if (config.gateway) {
+        base.gateway = { ...base.gateway, ...config.gateway }
+      }
+
+      content = JSON.stringify(base, null, 2)
     }
 
     if (!content) {
       return res.json({ success: false, message: '配置内容为空' })
     }
+
+    // 确保目录存在
+    fs.mkdirSync(OPENCLAW_HOME, { recursive: true })
 
     // 备份旧配置
     if (fs.existsSync(CONFIG_FILE)) {
@@ -84,6 +111,42 @@ router.post('/', (req, res) => {
   } catch (e) {
     res.json({ success: false, message: e.message })
   }
+})
+
+// GET /api/config/templates - 获取预置模板
+router.get('/templates', (req, res) => {
+  res.json({
+    templates: [
+      {
+        name: 'DeepSeek V3',
+        provider: 'deepseek',
+        model: 'deepseek-chat',
+        baseUrl: '',
+        desc: '推荐 - 高性价比国产大模型'
+      },
+      {
+        name: '通义千问 (Qwen)',
+        provider: 'openai',
+        model: 'qwen-plus',
+        baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        desc: '阿里云通义千问，需设置 DashScope API Key'
+      },
+      {
+        name: 'OpenAI GPT-4o',
+        provider: 'openai',
+        model: 'gpt-4o',
+        baseUrl: '',
+        desc: 'OpenAI GPT-4o'
+      },
+      {
+        name: 'Claude Opus',
+        provider: 'anthropic',
+        model: 'claude-opus-4-6',
+        baseUrl: '',
+        desc: 'Anthropic Claude'
+      }
+    ]
+  })
 })
 
 module.exports = router

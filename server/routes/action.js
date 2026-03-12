@@ -6,29 +6,28 @@ const router = express.Router()
 const { exec } = require('child_process')
 const os = require('os')
 const path = require('path')
-const { execAsync, getPythonPath, getPipPath, getGitPath, OPENCLAW_DIR } = require('../utils')
+const { execAsync, getNpmPath, getNpxPath, getGitPath, OPENCLAW_HOME, BUNDLED_NODE_DIR } = require('../utils')
 
 router.post('/', async (req, res) => {
   const { action } = req.body
 
+  // 构建 PATH 确保内置 Node.js 优先
+  const envPath = BUNDLED_NODE_DIR
+    ? `${BUNDLED_NODE_DIR}${path.delimiter}${process.env.PATH}`
+    : process.env.PATH
+
   switch (action) {
     case 'install_env': {
-      // 一键安装全部依赖
       try {
-        const pythonPath = await getPythonPath()
-        if (!pythonPath) return res.json({ success: false, message: 'Python 未安装，请先在环境管理中安装 Python' })
-        if (global.broadcastLog) global.broadcastLog('[INFO] 开始安装 OpenClaw 依赖...')
-        const reqFile = path.join(OPENCLAW_DIR, 'requirements.txt')
-        const fs = require('fs')
-        if (fs.existsSync(reqFile)) {
-          await execAsync(`"${pythonPath}" -m pip install -r requirements.txt`, { cwd: OPENCLAW_DIR, timeout: 300000 })
-          if (global.broadcastLog) global.broadcastLog('[INFO] Python 依赖安装完成')
-        }
-        if (global.broadcastLog) global.broadcastLog('[INFO] 开始安装 Playwright + Chromium...')
-        await execAsync(`"${pythonPath}" -m pip install playwright`, { cwd: OPENCLAW_DIR, timeout: 300000 })
-        await execAsync(`"${pythonPath}" -m playwright install chromium`, { timeout: 600000 })
-        if (global.broadcastLog) global.broadcastLog('[INFO] 环境安装完成 ✅')
-        res.json({ success: true, message: '环境安装完成' })
+        const npmPath = await getNpmPath()
+        if (!npmPath) return res.json({ success: false, message: 'Node.js 未安装，请先在环境管理中安装 Node.js' })
+        if (global.broadcastLog) global.broadcastLog('[INFO] 开始安装 OpenClaw...')
+        await execAsync(`"${npmPath}" install -g openclaw@latest`, {
+          timeout: 600000,
+          env: { ...process.env, PATH: envPath }
+        })
+        if (global.broadcastLog) global.broadcastLog('[INFO] OpenClaw 安装完成 ✅')
+        res.json({ success: true, message: 'OpenClaw 安装完成' })
       } catch (e) {
         const msg = e.stderr || e.message || '安装失败'
         if (global.broadcastLog) global.broadcastLog('[ERROR] 安装失败: ' + msg)
@@ -39,7 +38,6 @@ router.post('/', async (req, res) => {
     case 'start':
     case 'stop':
     case 'restart': {
-      // 转发到 service 路由
       try {
         const http = require('http')
         const port = process.env.PORT || 5567
@@ -62,10 +60,14 @@ router.post('/', async (req, res) => {
     }
     case 'update': {
       try {
-        const gitPath = await getGitPath()
-        if (!gitPath) return res.json({ success: false, message: 'Git 未安装，请先在环境管理中安装 Git' })
-        const { stdout } = await execAsync(`"${gitPath}" pull`, { cwd: OPENCLAW_DIR })
-        if (global.broadcastLog) global.broadcastLog(`[INFO] Git pull: ${stdout}`)
+        const npmPath = await getNpmPath()
+        if (!npmPath) return res.json({ success: false, message: 'Node.js 未安装，请先安装环境' })
+        if (global.broadcastLog) global.broadcastLog('[INFO] 正在更新 OpenClaw...')
+        const { stdout } = await execAsync(`"${npmPath}" update -g openclaw`, {
+          timeout: 300000,
+          env: { ...process.env, PATH: envPath }
+        })
+        if (global.broadcastLog) global.broadcastLog(`[INFO] 更新完成: ${stdout}`)
         res.json({ success: true, message: stdout || '已是最新版本' })
       } catch (e) {
         res.json({ success: false, message: e.stderr || e.message })
@@ -73,11 +75,28 @@ router.post('/', async (req, res) => {
       break
     }
     case 'open_dir': {
-      const cmd = os.platform() === 'win32' ? `explorer "${OPENCLAW_DIR}"`
-        : os.platform() === 'darwin' ? `open "${OPENCLAW_DIR}"`
-          : `xdg-open "${OPENCLAW_DIR}"`
+      const dir = OPENCLAW_HOME
+      const cmd = os.platform() === 'win32' ? `explorer "${dir}"`
+        : os.platform() === 'darwin' ? `open "${dir}"`
+          : `xdg-open "${dir}"`
       exec(cmd)
       res.json({ success: true, message: '已打开目录' })
+      break
+    }
+    case 'onboard': {
+      // 运行 openclaw onboard 初始化向导
+      try {
+        const npxPath = await getNpxPath()
+        if (!npxPath) return res.json({ success: false, message: 'Node.js 未安装' })
+        if (global.broadcastLog) global.broadcastLog('[INFO] 正在运行 OpenClaw 初始化向导...')
+        const { stdout } = await execAsync(`"${npxPath}" openclaw onboard`, {
+          timeout: 120000,
+          env: { ...process.env, PATH: envPath }
+        })
+        res.json({ success: true, message: stdout || '初始化完成' })
+      } catch (e) {
+        res.json({ success: false, message: e.stderr || e.message })
+      }
       break
     }
     default:

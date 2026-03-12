@@ -23,37 +23,35 @@ process.env.USER_DATA_DIR = userDataDir
 
 let mainWindow = null
 let serverInstance = null
+let actualPort = null
 
-function getServerPort() {
-  return process.env.PORT || 5567
-}
+const BASE_PORT = 5567
+const MAX_PORT_RETRIES = 10
 
-/** 启动内嵌 Express 服务器 */
+/** 启动内嵌 Express 服务器（自动端口重试） */
 function startServer() {
-  return new Promise((resolve, reject) => {
+  return new Promise(async (resolve, reject) => {
     try {
-      // server 代码在 asar 内部，用相对路径加载（打包和开发模式通用）
       const serverIndex = path.join(__dirname, '..', 'server', 'index.js')
-      const { server } = require(serverIndex)
-
-      server.on('listening', () => {
-        const port = server.address().port
-        console.log(`[Electron] Express 服务已启动: http://localhost:${port}`)
-        resolve(port)
-      })
-
-      server.on('error', (err) => {
-        if (err.code === 'EADDRINUSE') {
-          // 端口被占用，尝试另一个
-          console.warn(`[Electron] 端口 ${getServerPort()} 被占用，使用随机端口`)
-          process.env.PORT = '0'
-          server.listen(0)
-        } else {
-          reject(err)
-        }
-      })
-
+      const { server, startListening } = require(serverIndex)
       serverInstance = server
+
+      for (let i = 0; i < MAX_PORT_RETRIES; i++) {
+        const port = BASE_PORT + i
+        try {
+          const actualPort = await startListening(port)
+          console.log(`[Electron] Express 服务已启动: http://localhost:${actualPort}`)
+          resolve(actualPort)
+          return
+        } catch (err) {
+          if (err.code === 'EADDRINUSE' && i < MAX_PORT_RETRIES - 1) {
+            console.warn(`[Electron] 端口 ${port} 被占用，尝试 ${port + 1}`)
+            continue
+          }
+          throw err
+        }
+      }
+      reject(new Error(`端口 ${BASE_PORT}-${BASE_PORT + MAX_PORT_RETRIES - 1} 全部被占用`))
     } catch (err) {
       reject(err)
     }

@@ -9,15 +9,15 @@
     <div class="status-grid">
       <div class="status-card">
         <div class="card-icon" style="background:rgba(34,197,94,0.1)">🟢</div>
-        <div class="card-info"><div class="card-val">{{ status.pythonVersion || '未检测' }}</div><div class="card-label">Python</div></div>
+        <div class="card-info"><div class="card-val">{{ status.nodeVersion || '未检测' }}</div><div class="card-label">Node.js</div></div>
       </div>
       <div class="status-card">
-        <div class="card-icon" style="background:rgba(59,130,246,0.1)">🎭</div>
-        <div class="card-info"><div class="card-val">{{ status.playwrightInstalled ? '已安装' : '未安装' }}</div><div class="card-label">Playwright</div></div>
+        <div class="card-icon" style="background:rgba(59,130,246,0.1)">🦞</div>
+        <div class="card-info"><div class="card-val">{{ status.openclawVersion || '未安装' }}</div><div class="card-label">OpenClaw</div></div>
       </div>
       <div class="status-card">
-        <div class="card-icon" style="background:rgba(249,115,22,0.1)">🦞</div>
-        <div class="card-info"><div class="card-val">{{ status.openclawRunning ? '运行中' : '已停止' }}</div><div class="card-label">OpenClaw</div></div>
+        <div class="card-icon" style="background:rgba(249,115,22,0.1)">{{ status.openclawRunning ? '🔥' : '⏹️' }}</div>
+        <div class="card-info"><div class="card-val">{{ status.openclawRunning ? '运行中' : '已停止' }}</div><div class="card-label">Gateway</div></div>
       </div>
       <div class="status-card">
         <div class="card-icon" style="background:rgba(139,92,246,0.1)">💻</div>
@@ -40,17 +40,17 @@
         <div class="action-card" @click="quickAction('install_env')">
           <span class="action-icon">📦</span>
           <span class="action-text">一键安装环境</span>
-          <span class="action-desc">Python + Playwright + 依赖</span>
+          <span class="action-desc">Node.js + OpenClaw CLI</span>
         </div>
         <div class="action-card" @click="quickAction('start')">
           <span class="action-icon">▶️</span>
-          <span class="action-text">启动 OpenClaw</span>
-          <span class="action-desc">启动自动化任务服务</span>
+          <span class="action-text">启动 Gateway</span>
+          <span class="action-desc">启动 OpenClaw 网关服务</span>
         </div>
         <div class="action-card" @click="quickAction('stop')">
           <span class="action-icon">⏹️</span>
-          <span class="action-text">停止 OpenClaw</span>
-          <span class="action-desc">安全关闭服务进程</span>
+          <span class="action-text">停止 Gateway</span>
+          <span class="action-desc">安全关闭网关进程</span>
         </div>
         <div class="action-card" @click="quickAction('restart')">
           <span class="action-icon">🔄</span>
@@ -59,12 +59,12 @@
         </div>
         <div class="action-card" @click="quickAction('update')">
           <span class="action-icon">📥</span>
-          <span class="action-text">拉取更新</span>
-          <span class="action-desc">git pull 获取最新代码</span>
+          <span class="action-text">更新 OpenClaw</span>
+          <span class="action-desc">npm update 获取最新版</span>
         </div>
         <div class="action-card" @click="quickAction('open_dir')">
           <span class="action-icon">📁</span>
-          <span class="action-text">打开工作目录</span>
+          <span class="action-text">打开配置目录</span>
           <span class="action-desc">在文件管理器中打开</span>
         </div>
       </div>
@@ -89,7 +89,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 
-const status = ref({ pythonVersion: '', playwrightInstalled: false, openclawRunning: false, cpuUsage: 0, memoryUsage: 0, taskCount: 0 })
+const status = ref({ nodeVersion: '', openclawVersion: '', openclawRunning: false, cpuUsage: 0, memoryUsage: 0, taskCount: 0 })
 const recentLogs = ref([])
 let pollTimer = null
 
@@ -98,8 +98,8 @@ async function loadStatus() {
     const res = await fetch('/api/status')
     const data = await res.json()
     status.value = {
-      pythonVersion: data.pythonVersion || '',
-      playwrightInstalled: data.playwrightInstalled || false,
+      nodeVersion: data.nodeVersion || '',
+      openclawVersion: data.openclawVersion || '',
       openclawRunning: data.openclaw_running || false,
       cpuUsage: data.cpuUsage || 0,
       memoryUsage: data.memoryUsage || 0,

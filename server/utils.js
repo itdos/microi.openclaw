@@ -1,5 +1,6 @@
 /**
  * 工具模块 - 子进程执行、路径探测、下载解压等
+ * 适配 Node.js 版 OpenClaw（原版 npm 安装）
  */
 const { exec, spawn } = require('child_process')
 const path = require('path')
@@ -7,18 +8,18 @@ const fs = require('fs')
 const os = require('os')
 const axios = require('axios')
 
-// OpenClaw 项目路径
-const OPENCLAW_DIR = process.env.OPENCLAW_DIR || path.resolve(__dirname, '..', 'OpenClaw')
+// OpenClaw 工作区路径（~/.openclaw）
+const OPENCLAW_HOME = path.join(os.homedir(), '.openclaw')
 
 // 用户数据目录（Electron 打包后存放内置工具）
 const USER_DATA_DIR = process.env.USER_DATA_DIR || path.resolve(__dirname, '..')
 
 // 内置工具路径
-const BUNDLED_PYTHON_DIR = path.join(USER_DATA_DIR, 'python')
+const BUNDLED_NODE_DIR = path.join(USER_DATA_DIR, 'nodejs')
 const BUNDLED_GIT_DIR = path.join(USER_DATA_DIR, 'git')
 
-function getOpenClawDir() { return OPENCLAW_DIR }
 function getUserDataDir() { return USER_DATA_DIR }
+function getOpenClawHome() { return OPENCLAW_HOME }
 
 /** 执行命令并返回 Promise */
 function execAsync(command, options = {}) {
@@ -39,11 +40,27 @@ async function commandExists(cmd) {
   } catch { return false }
 }
 
-/** 获取内置 Python 路径 */
-function getBundledPythonPath() {
+/** 获取内置 Node.js 路径 */
+function getBundledNodePath() {
   const p = os.platform() === 'win32'
-    ? path.join(BUNDLED_PYTHON_DIR, 'python.exe')
-    : path.join(BUNDLED_PYTHON_DIR, 'bin', 'python3')
+    ? path.join(BUNDLED_NODE_DIR, 'node.exe')
+    : path.join(BUNDLED_NODE_DIR, 'bin', 'node')
+  return fs.existsSync(p) ? p : null
+}
+
+/** 获取内置 npm 路径 */
+function getBundledNpmPath() {
+  const p = os.platform() === 'win32'
+    ? path.join(BUNDLED_NODE_DIR, 'npm.cmd')
+    : path.join(BUNDLED_NODE_DIR, 'bin', 'npm')
+  return fs.existsSync(p) ? p : null
+}
+
+/** 获取内置 npx 路径 */
+function getBundledNpxPath() {
+  const p = os.platform() === 'win32'
+    ? path.join(BUNDLED_NODE_DIR, 'npx.cmd')
+    : path.join(BUNDLED_NODE_DIR, 'bin', 'npx')
   return fs.existsSync(p) ? p : null
 }
 
@@ -55,52 +72,27 @@ function getBundledGitPath() {
   return p && fs.existsSync(p) ? p : null
 }
 
-/** 获取 Python 路径 */
-async function getPythonPath() {
-  // 1. OpenClaw venv
-  const venvPython = os.platform() === 'win32'
-    ? path.join(OPENCLAW_DIR, '.venv', 'Scripts', 'python.exe')
-    : path.join(OPENCLAW_DIR, '.venv', 'bin', 'python')
-  if (fs.existsSync(venvPython)) return venvPython
-
-  // 2. 内置 Python（自动安装到 userData）
-  const bundled = getBundledPythonPath()
+/** 获取 Node.js 路径（内置 → 系统） */
+async function getNodePath() {
+  const bundled = getBundledNodePath()
   if (bundled) return bundled
-
-  // 3. 系统 Python
-  for (const cmd of ['python3', 'python']) {
-    if (await commandExists(cmd)) return cmd
-  }
+  if (await commandExists('node')) return 'node'
   return null
 }
 
-/** 获取 pip 路径 */
-async function getPipPath() {
-  // venv pip
-  const venvPip = os.platform() === 'win32'
-    ? path.join(OPENCLAW_DIR, '.venv', 'Scripts', 'pip.exe')
-    : path.join(OPENCLAW_DIR, '.venv', 'bin', 'pip')
-  if (fs.existsSync(venvPip)) return venvPip
+/** 获取 npm 路径 */
+async function getNpmPath() {
+  const bundled = getBundledNpmPath()
+  if (bundled) return bundled
+  if (await commandExists('npm')) return 'npm'
+  return null
+}
 
-  // 内置 Python 的 pip
-  const bundledPip = os.platform() === 'win32'
-    ? path.join(BUNDLED_PYTHON_DIR, 'Scripts', 'pip.exe')
-    : path.join(BUNDLED_PYTHON_DIR, 'bin', 'pip3')
-  if (fs.existsSync(bundledPip)) return bundledPip
-
-  // 系统 pip
-  for (const cmd of ['pip3', 'pip']) {
-    if (await commandExists(cmd)) return cmd
-  }
-
-  // python -m pip 回退
-  const pythonPath = await getPythonPath()
-  if (pythonPath) {
-    try {
-      await execAsync(`"${pythonPath}" -m pip --version`)
-      return `"${pythonPath}" -m pip`
-    } catch {}
-  }
+/** 获取 npx 路径 */
+async function getNpxPath() {
+  const bundled = getBundledNpxPath()
+  if (bundled) return bundled
+  if (await commandExists('npx')) return 'npx'
   return null
 }
 
@@ -110,6 +102,34 @@ async function getGitPath() {
   if (bundled) return bundled
   if (await commandExists('git')) return 'git'
   return null
+}
+
+/** 检测 Node.js 版本是否 ≥22 */
+async function checkNodeVersion(nodePath) {
+  try {
+    const { stdout } = await execAsync(`"${nodePath}" --version`)
+    const ver = stdout.replace('v', '').trim()
+    const major = parseInt(ver.split('.')[0], 10)
+    return { version: ver, major, ok: major >= 22 }
+  } catch { return { version: '', major: 0, ok: false } }
+}
+
+/** 检测 openclaw CLI 是否已安装 */
+async function checkOpenClawInstalled() {
+  // 优先检查内置 Node.js 下的全局模块
+  const bundledNpx = getBundledNpxPath()
+  if (bundledNpx) {
+    try {
+      const { stdout } = await execAsync(`"${bundledNpx}" openclaw --version`, { timeout: 15000 })
+      if (stdout && stdout.trim()) return { installed: true, version: stdout.trim() }
+    } catch { /* try system */ }
+  }
+  // 系统 npx
+  try {
+    const { stdout } = await execAsync('npx openclaw --version', { timeout: 15000 })
+    if (stdout && stdout.trim()) return { installed: true, version: stdout.trim() }
+  } catch {}
+  return { installed: false, version: '' }
 }
 
 /** 获取版本号 */
@@ -150,7 +170,7 @@ async function downloadFile(url, destPath, onProgress) {
   })
 }
 
-/** 解压 ZIP（使用系统工具，无需额外依赖） */
+/** 解压 ZIP */
 async function extractZip(zipPath, destDir) {
   fs.mkdirSync(destDir, { recursive: true })
   if (os.platform() === 'win32') {
@@ -164,20 +184,25 @@ async function extractZip(zipPath, destDir) {
 }
 
 module.exports = {
-  getOpenClawDir,
   getUserDataDir,
+  getOpenClawHome,
   execAsync,
   commandExists,
-  getPythonPath,
-  getPipPath,
+  getNodePath,
+  getNpmPath,
+  getNpxPath,
   getGitPath,
+  getBundledNodePath,
+  getBundledNpmPath,
+  getBundledNpxPath,
+  getBundledGitPath,
+  checkNodeVersion,
+  checkOpenClawInstalled,
   getVersion,
   downloadFile,
   extractZip,
-  getBundledPythonPath,
-  getBundledGitPath,
-  OPENCLAW_DIR,
   USER_DATA_DIR,
-  BUNDLED_PYTHON_DIR,
+  OPENCLAW_HOME,
+  BUNDLED_NODE_DIR,
   BUNDLED_GIT_DIR
 }

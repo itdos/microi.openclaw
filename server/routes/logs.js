@@ -5,7 +5,7 @@ const express = require('express')
 const router = express.Router()
 const fs = require('fs')
 const path = require('path')
-const { OPENCLAW_DIR } = require('../utils')
+const { OPENCLAW_HOME } = require('../utils')
 
 // 内存日志缓存
 const logBuffer = []
@@ -36,7 +36,7 @@ router.get('/recent', (req, res) => {
   const limit = parseInt(req.query.limit) || 200
 
   // 优先从文件读取
-  const logDir = path.join(OPENCLAW_DIR, 'logs')
+  const logDir = path.join(OPENCLAW_HOME, 'logs')
   if (fs.existsSync(logDir)) {
     try {
       const files = fs.readdirSync(logDir).filter(f => f.endsWith('.log')).sort().reverse()

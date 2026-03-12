@@ -50,7 +50,7 @@ async function sendHeartbeat() {
       CPUUsage: Math.round((1 - cpus.reduce((a, c) => a + c.times.idle / Object.values(c.times).reduce((x, y) => x + y, 0), 0) / cpus.length) * 100),
       MemoryUsage: Math.round(((totalMem - freeMem) / totalMem) * 100),
       DiskUsage: 0,
-      PythonVersion: '',
+      NodeVersion: process.version,
       RunningTasks: processInfo.running ? 1 : 0
     }
 

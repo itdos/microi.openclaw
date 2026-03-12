@@ -14,7 +14,6 @@ router.get('/', async (req, res) => {
     machineCode = os.hostname() + '-' + os.platform()
   }
 
-  // 获取本地IP
   let ip = '127.0.0.1'
   const ifaces = os.networkInterfaces()
   for (const name of Object.keys(ifaces)) {
@@ -26,12 +25,23 @@ router.get('/', async (req, res) => {
     }
   }
 
-  // Python 版本
-  let pythonVer = ''
+  // Node.js 版本
+  let nodeVer = ''
   try {
-    const { getPythonPath, getVersion } = require('../utils')
-    const py = await getPythonPath()
-    if (py) pythonVer = await getVersion(py) || ''
+    const { getNodePath, checkNodeVersion } = require('../utils')
+    const np = await getNodePath()
+    if (np) {
+      const info = await checkNodeVersion(np)
+      nodeVer = info.version ? `v${info.version}` : ''
+    }
+  } catch { /* ignore */ }
+
+  // OpenClaw 版本
+  let openclawVer = ''
+  try {
+    const { checkOpenClawInstalled } = require('../utils')
+    const oc = await checkOpenClawInstalled()
+    openclawVer = oc.version || ''
   } catch { /* ignore */ }
 
   res.json({
@@ -41,7 +51,8 @@ router.get('/', async (req, res) => {
     ip,
     cpu: os.cpus()[0]?.model || 'Unknown',
     memory: `${Math.round(os.totalmem() / 1024 / 1024 / 1024)}GB`,
-    python: pythonVer,
+    nodejs: nodeVer,
+    openclaw: openclawVer,
     node: process.version
   })
 })

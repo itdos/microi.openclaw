@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <h1 class="title">⚙️ 配置编辑</h1>
-        <p class="subtitle">编辑 OpenClaw config.yaml 配置文件</p>
+        <p class="subtitle">编辑 OpenClaw openclaw.json 配置文件</p>
       </div>
       <div style="display:flex;gap:10px">
         <el-button class="btn-ghost" @click="loadConfig">🔄 重新加载</el-button>
@@ -14,41 +14,44 @@
     <!-- 可视化编辑模式 -->
     <div class="config-tabs">
       <div :class="['tab', { active: mode === 'visual' }]" @click="mode = 'visual'">📋 可视化编辑</div>
-      <div :class="['tab', { active: mode === 'yaml' }]" @click="mode = 'yaml'">📝 YAML源码</div>
+      <div :class="['tab', { active: mode === 'json' }]" @click="mode = 'json'">📝 JSON源码</div>
     </div>
 
     <!-- 可视化编辑 -->
     <div v-show="mode === 'visual'" class="visual-editor">
+      <!-- 模型模板 -->
       <div class="config-section">
-        <h3 class="sec-title">🤖 LLM 配置</h3>
-        <div class="cfg-row"><span class="cfg-label">Base URL</span><el-input v-model="config.llm.base_url" class="cfg-input" placeholder="https://api.deepseek.com/v1" /></div>
-        <div class="cfg-row"><span class="cfg-label">API Key</span><el-input v-model="config.llm.api_key" class="cfg-input" type="password" show-password /></div>
-        <div class="cfg-row"><span class="cfg-label">Model</span><el-input v-model="config.llm.model" class="cfg-input" placeholder="deepseek-chat" /></div>
-        <div class="cfg-row"><span class="cfg-label">Temperature</span><el-slider v-model="config.llm.temperature" :min="0" :max="2" :step="0.1" style="width:200px" /></div>
+        <h3 class="sec-title">🎯 快捷模板</h3>
+        <div class="template-grid">
+          <div v-for="t in templates" :key="t.name" class="template-card" @click="applyTemplate(t)">
+            <span class="template-icon">{{ t.icon }}</span>
+            <span class="template-name">{{ t.name }}</span>
+          </div>
+        </div>
       </div>
 
       <div class="config-section">
-        <h3 class="sec-title">🕷️ 爬虫配置</h3>
-        <div class="cfg-row"><span class="cfg-label">爬取URL</span><el-input v-model="config.crawler.urls" type="textarea" :rows="3" class="cfg-input" placeholder="每行一个URL" /></div>
-        <div class="cfg-row"><span class="cfg-label">爬取深度</span><el-input-number v-model="config.crawler.depth" :min="1" :max="10" /></div>
-        <div class="cfg-row"><span class="cfg-label">请求间隔(秒)</span><el-input-number v-model="config.crawler.interval" :min="1" :max="60" /></div>
+        <h3 class="sec-title">🤖 AI 模型配置</h3>
+        <div class="cfg-row"><span class="cfg-label">Provider</span><el-select v-model="visual.provider" class="cfg-input" placeholder="选择提供商">
+          <el-option label="DeepSeek" value="deepseek" /><el-option label="Qwen (通义千问)" value="qwen" /><el-option label="OpenAI" value="openai" /><el-option label="Anthropic" value="anthropic" /><el-option label="自定义" value="custom" />
+        </el-select></div>
+        <div class="cfg-row"><span class="cfg-label">API Key</span><el-input v-model="visual.apiKey" class="cfg-input" type="password" show-password placeholder="sk-..." /></div>
+        <div class="cfg-row"><span class="cfg-label">Model</span><el-input v-model="visual.model" class="cfg-input" placeholder="deepseek/deepseek-chat" /></div>
+        <div class="cfg-row" v-if="visual.provider === 'custom'"><span class="cfg-label">Base URL</span><el-input v-model="visual.baseUrl" class="cfg-input" placeholder="https://api.example.com" /></div>
       </div>
 
       <div class="config-section">
-        <h3 class="sec-title">📤 发布配置</h3>
-        <div class="cfg-row"><span class="cfg-label">启用平台</span><el-input v-model="config.publish.platforms" class="cfg-input" placeholder="csdn,juejin" /></div>
-        <div class="cfg-row"><span class="cfg-label">发布间隔(分)</span><el-input-number v-model="config.publish.interval" :min="1" :max="120" /></div>
-      </div>
-
-      <div class="config-section">
-        <h3 class="sec-title">⏰ 调度时间</h3>
-        <div class="cfg-row"><span class="cfg-label">执行时间</span><el-input v-model="config.schedule.run_times" class="cfg-input" placeholder='["09:00","14:00","20:00"]' /></div>
+        <h3 class="sec-title">🌐 Gateway 配置</h3>
+        <div class="cfg-row"><span class="cfg-label">端口</span><el-input-number v-model="visual.gatewayPort" :min="1024" :max="65535" /></div>
+        <div class="cfg-row"><span class="cfg-label">日志等级</span><el-select v-model="visual.logLevel" class="cfg-input" style="width:140px">
+          <el-option label="debug" value="debug" /><el-option label="info" value="info" /><el-option label="warn" value="warn" /><el-option label="error" value="error" />
+        </el-select></div>
       </div>
     </div>
 
-    <!-- YAML源码编辑 -->
-    <div v-show="mode === 'yaml'" class="yaml-editor">
-      <textarea v-model="yamlContent" class="yaml-textarea" spellcheck="false"></textarea>
+    <!-- JSON源码编辑 -->
+    <div v-show="mode === 'json'" class="yaml-editor">
+      <textarea v-model="jsonContent" class="yaml-textarea" spellcheck="false"></textarea>
     </div>
   </div>
 </template>
@@ -59,47 +62,71 @@ import { ElMessage } from 'element-plus'
 
 const mode = ref('visual')
 const saving = ref(false)
-const yamlContent = ref('')
-const config = reactive({
-  llm: { base_url: '', api_key: '', model: '', temperature: 0.7 },
-  crawler: { urls: '', depth: 3, interval: 3 },
-  publish: { platforms: 'csdn', interval: 30 },
-  schedule: { run_times: '["09:00","14:00","20:00"]' }
-})
+const jsonContent = ref('')
+const templates = ref([])
+const visual = reactive({ provider: 'deepseek', apiKey: '', model: 'deepseek/deepseek-chat', baseUrl: '', gatewayPort: 18789, logLevel: 'info' })
 
 async function loadConfig() {
   try {
     const res = await fetch('/api/config')
     const data = await res.json()
-    if (data.yaml) yamlContent.value = data.yaml
+    if (data.json) jsonContent.value = data.json
     if (data.parsed) {
-      if (data.parsed.llm) Object.assign(config.llm, data.parsed.llm)
-      if (data.parsed.crawler) {
-        config.crawler.urls = Array.isArray(data.parsed.crawler.urls) ? data.parsed.crawler.urls.join('\n') : data.parsed.crawler.urls || ''
-        config.crawler.depth = data.parsed.crawler.depth || 3
-        config.crawler.interval = data.parsed.crawler.interval || 3
+      const p = data.parsed
+      // 从 auth.profiles 中提取第一个 profile
+      if (p.auth?.profiles) {
+        const profileKey = Object.keys(p.auth.profiles)[0]
+        if (profileKey) {
+          const prof = p.auth.profiles[profileKey]
+          visual.provider = prof.provider || 'deepseek'
+          visual.apiKey = prof.apiKey || ''
+          visual.baseUrl = prof.baseUrl || ''
+        }
       }
-      if (data.parsed.publish) Object.assign(config.publish, data.parsed.publish)
-      if (data.parsed.schedule) {
-        config.schedule.run_times = JSON.stringify(data.parsed.schedule.run_times || [])
-      }
+      // model
+      if (p.agents?.defaults?.model?.primary) visual.model = p.agents.defaults.model.primary
+      // gateway
+      if (p.gateway?.port) visual.gatewayPort = p.gateway.port
+      if (p.gateway?.logLevel) visual.logLevel = p.gateway.logLevel
     }
   } catch (e) { ElMessage.error('加载配置失败: ' + e.message) }
+}
+
+async function loadTemplates() {
+  try {
+    const res = await fetch('/api/config/templates')
+    const data = await res.json()
+    templates.value = data.templates || []
+  } catch { /* ignore */ }
+}
+
+function applyTemplate(t) {
+  visual.provider = t.provider || 'deepseek'
+  visual.model = t.model || ''
+  visual.baseUrl = t.baseUrl || ''
+  ElMessage.success(`已应用 ${t.name} 模板，请填写 API Key 后保存`)
 }
 
 async function saveConfig() {
   saving.value = true
   try {
-    const body = mode.value === 'yaml' ? { yaml: yamlContent.value } : { config: config }
+    let body
+    if (mode.value === 'json') {
+      body = { json: jsonContent.value }
+    } else {
+      body = { visual: { provider: visual.provider, apiKey: visual.apiKey, model: visual.model, baseUrl: visual.baseUrl, gatewayPort: visual.gatewayPort, logLevel: visual.logLevel } }
+    }
     const res = await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     const data = await res.json()
-    if (data.success) ElMessage.success('配置已保存')
-    else ElMessage.error(data.message || '保存失败')
+    if (data.success) {
+      ElMessage.success('配置已保存')
+      await loadConfig()
+    } else ElMessage.error(data.message || '保存失败')
   } catch (e) { ElMessage.error('保存失败: ' + e.message) }
   finally { saving.value = false }
 }
 
-onMounted(loadConfig)
+onMounted(() => { loadConfig(); loadTemplates() })
 </script>
 
 <style scoped>
@@ -121,6 +148,12 @@ onMounted(loadConfig)
 .cfg-label { font-size: 13px; color: #8b8fa3; min-width: 100px; }
 .cfg-input { max-width: 400px; }
 :deep(.cfg-input .el-input__wrapper), :deep(.cfg-input .el-textarea__inner) { background: rgba(255,255,255,0.04) !important; border: 1px solid rgba(255,255,255,0.08) !important; box-shadow: none !important; border-radius: 8px !important; color: #d0d4e0 !important; }
+
+.template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.template-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px; text-align: center; cursor: pointer; transition: all 0.2s; }
+.template-card:hover { border-color: rgba(249,115,22,0.3); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+.template-icon { font-size: 24px; display: block; margin-bottom: 6px; }
+.template-name { font-size: 12px; color: #d0d4e0; font-weight: 600; }
 
 .yaml-textarea { width: 100%; min-height: 500px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; font-family: 'Fira Code', 'Consolas', monospace; font-size: 13px; color: #d0d4e0; resize: vertical; outline: none; }
 .yaml-textarea:focus { border-color: rgba(249,115,22,0.3); }

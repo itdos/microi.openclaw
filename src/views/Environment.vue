@@ -2,7 +2,7 @@
   <div class="page">
     <div class="page-header">
       <h1 class="title">📦 环境管理</h1>
-      <p class="subtitle">检测与安装 Python、Playwright、依赖包等</p>
+      <p class="subtitle">检测与安装 Node.js、OpenClaw CLI 等运行依赖</p>
     </div>
 
     <div class="env-list">
@@ -47,12 +47,10 @@ import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 
 const envItems = reactive([
-  { key: 'python', name: 'Python 3.10+', desc: 'Python 运行环境', icon: '🐍', status: 'checking', version: '', installing: false },
-  { key: 'pip', name: 'pip', desc: 'Python 包管理器', icon: '📦', status: 'checking', version: '', installing: false },
-  { key: 'playwright', name: 'Playwright', desc: '浏览器自动化框架', icon: '🎭', status: 'checking', version: '', installing: false },
-  { key: 'chromium', name: 'Chromium 浏览器', desc: 'Playwright 使用的浏览器', icon: '🌐', status: 'checking', version: '', installing: false },
-  { key: 'openclaw_deps', name: 'OpenClaw 依赖', desc: 'requirements.txt 中的所有依赖', icon: '🦞', status: 'checking', version: '', installing: false },
-  { key: 'git', name: 'Git', desc: '版本控制工具', icon: '📂', status: 'checking', version: '', installing: false }
+  { key: 'nodejs', name: 'Node.js 22+', desc: 'JavaScript 运行环境 (自动下载便携版)', icon: '🟢', status: 'checking', version: '', installing: false },
+  { key: 'npm', name: 'npm', desc: 'Node.js 包管理器 (随 Node.js 附带)', icon: '📦', status: 'checking', version: '', installing: false },
+  { key: 'openclaw', name: 'OpenClaw CLI', desc: 'AI 助手网关 (npm install -g openclaw)', icon: '🦞', status: 'checking', version: '', installing: false },
+  { key: 'git', name: 'Git', desc: '版本控制工具 (自动下载 MinGit)', icon: '📂', status: 'checking', version: '', installing: false }
 ])
 
 const installOutput = ref([])

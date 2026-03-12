@@ -8,7 +8,7 @@ const os = require('os')
 router.get('/', async (req, res) => {
   const processInfo = global.getOpenClawProcess ? global.getOpenClawProcess() : { running: false, pid: null, startTime: null }
 
-  // 计算运行时间
+  // 运行时间
   let uptime = ''
   if (processInfo.startTime) {
     const diff = Math.floor((Date.now() - new Date(processInfo.startTime).getTime()) / 1000)
@@ -18,13 +18,12 @@ router.get('/', async (req, res) => {
     uptime = `${h}h ${m}m ${s}s`
   }
 
-  // 简单的系统指标
+  // 系统指标
   const cpus = os.cpus()
   const totalMem = os.totalmem()
   const freeMem = os.freemem()
   const memUsage = Math.round(((totalMem - freeMem) / totalMem) * 100)
 
-  // CPU 使用率估算
   let cpuUsage = 0
   try {
     const cpuInfo = cpus.map(c => {
@@ -35,20 +34,32 @@ router.get('/', async (req, res) => {
     cpuUsage = Math.round((1 - avgIdle) * 100)
   } catch { /* ignore */ }
 
-  // 尝试获取 Python 版本
-  let pythonVersion = ''
+  // Node.js 版本
+  let nodeVersion = ''
   try {
-    const { getPythonPath, getVersion } = require('../utils')
-    const py = await getPythonPath()
-    if (py) pythonVersion = await getVersion(py) || ''
+    const { getNodePath, checkNodeVersion } = require('../utils')
+    const np = await getNodePath()
+    if (np) {
+      const info = await checkNodeVersion(np)
+      nodeVersion = info.version ? `v${info.version}` : ''
+    }
+  } catch { /* ignore */ }
+
+  // OpenClaw 版本
+  let openclawVersion = ''
+  try {
+    const { checkOpenClawInstalled } = require('../utils')
+    const oc = await checkOpenClawInstalled()
+    openclawVersion = oc.version || ''
   } catch { /* ignore */ }
 
   res.json({
     openclaw_running: processInfo.running,
     openclaw_pid: processInfo.pid,
     uptime,
-    pythonVersion,
-    playwrightInstalled: false, // 在环境检测中确认
+    nodeVersion,
+    openclawVersion,
+    openclawInstalled: !!openclawVersion,
     cpuUsage,
     memoryUsage: memUsage,
     taskCount: 0,

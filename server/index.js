@@ -82,10 +82,26 @@ if (isProduction) {
   })
 }
 
-server.listen(PORT, () => {
-  console.log(`🦞 OpenClaw 本地管理服务已启动: http://localhost:${PORT}`)
-  console.log(`   API 端口: ${PORT}`)
-  console.log(`   WebSocket: ws://localhost:${PORT}/ws/logs`)
-})
+/** 启动监听（支持指定端口，Electron 模式由 main.js 调用） */
+function startListening(port) {
+  return new Promise((resolve, reject) => {
+    const onError = (err) => { server.removeListener('listening', onListening); reject(err) }
+    const onListening = () => { server.removeListener('error', onError); resolve(server.address().port) }
+    server.once('error', onError)
+    server.once('listening', onListening)
+    server.listen(port)
+  })
+}
 
-module.exports = { app, server }
+// 非 Electron 模式自动启动
+if (!isElectron) {
+  startListening(PORT).then((p) => {
+    console.log(`🦞 OpenClaw 本地管理服务已启动: http://localhost:${p}`)
+    console.log(`   WebSocket: ws://localhost:${p}/ws/logs`)
+  }).catch((err) => {
+    console.error('启动失败:', err.message)
+    process.exit(1)
+  })
+}
+
+module.exports = { app, server, startListening }
