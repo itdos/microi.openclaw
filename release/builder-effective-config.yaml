@@ -30,9 +30,13 @@ nsis:
   shortcutName: Microi.OpenClaw
 mac:
   target:
-    - dmg
+    - target: zip
+      arch:
+        - x64
+        - arm64
   icon: electron/icon.png
   category: public.app-category.developer-tools
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
 linux:
   target:
     - AppImage

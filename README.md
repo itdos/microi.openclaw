@@ -32,13 +32,8 @@
 
 ## 📸 界面预览
 
-| AI 对话 | 主页概览 | 环境管理 |
-|:---:|:---:|:---:|
-| 炫酷聊天框 + 流式输出 | 系统状态 + 快捷操作 | 一键检测 + 自动安装 |
-
-| 配置编辑 | 服务管理 | 远程连接 |
-|:---:|:---:|:---:|
-| 可视化 / JSON + 模型模板 | 启停 Gateway + 实时输出 | 连接 Microi 平台 |
+<img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_061555_976.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_061825_143.png" style="margin: 5px;" />
 
 ---
 

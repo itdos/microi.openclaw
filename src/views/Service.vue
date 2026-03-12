@@ -59,7 +59,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, reactive, onActivated, onDeactivated, onUnmounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 
 const serviceRunning = ref(false)
@@ -71,6 +71,7 @@ const processOutput = ref([])
 const outputRef = ref(null)
 let pollTimer = null
 let wsConnection = null
+let wsActive = false
 
 function barColor(val) { return val >= 90 ? '#ef4444' : val >= 70 ? '#f59e0b' : '#22c55e' }
 function classifyLine(line) {
@@ -110,6 +111,7 @@ async function handleAction(action) {
 }
 
 function connectWebSocket() {
+  if (!wsActive) return
   try {
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     wsConnection = new WebSocket(`${protocol}//${location.host}/ws/output`)
@@ -118,7 +120,7 @@ function connectWebSocket() {
       if (processOutput.value.length > 500) processOutput.value.splice(0, 100)
       scrollOutput()
     }
-    wsConnection.onclose = () => { setTimeout(connectWebSocket, 3000) }
+    wsConnection.onclose = () => { if (wsActive) setTimeout(connectWebSocket, 3000) }
   } catch { /* ignore */ }
 }
 
@@ -126,14 +128,21 @@ function scrollOutput() {
   nextTick(() => { if (outputRef.value) outputRef.value.scrollTop = outputRef.value.scrollHeight })
 }
 
-onMounted(() => {
+onActivated(() => {
+  wsActive = true
   loadStatus()
   connectWebSocket()
   pollTimer = setInterval(loadStatus, 5000)
 })
+onDeactivated(() => {
+  wsActive = false
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+  if (wsConnection) { wsConnection.close(); wsConnection = null }
+})
 onUnmounted(() => {
-  if (pollTimer) clearInterval(pollTimer)
-  if (wsConnection) wsConnection.close()
+  wsActive = false
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+  if (wsConnection) { wsConnection.close(); wsConnection = null }
 })
 </script>
 

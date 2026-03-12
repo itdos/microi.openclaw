@@ -101,8 +101,8 @@ function createWindow(port) {
 
 app.whenReady().then(async () => {
   try {
-    const port = await startServer()
-    createWindow(port)
+    actualPort = await startServer()
+    createWindow(actualPort)
   } catch (err) {
     dialog.showErrorBox('启动失败', `Express 服务器启动失败:\n${err.message}`)
     app.quit()
@@ -117,13 +117,17 @@ app.on('window-all-closed', () => {
 })
 
 app.on('activate', () => {
-  if (mainWindow === null) {
-    const port = serverInstance?.address()?.port || getServerPort()
-    createWindow(port)
+  if (mainWindow === null && actualPort) {
+    createWindow(actualPort)
   }
 })
 
 app.on('before-quit', () => {
+  // 清理 OpenClaw Gateway 进程
+  try {
+    const pi = global.getOpenClawProcess ? global.getOpenClawProcess() : null
+    if (pi && pi.running && pi.pid) require('tree-kill')(pi.pid)
+  } catch {}
   // 关闭 Express 服务器
   if (serverInstance) {
     try { serverInstance.close() } catch {}

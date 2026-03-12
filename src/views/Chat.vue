@@ -83,7 +83,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { ref, nextTick, onActivated, onDeactivated, onUnmounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
 const messages = ref([])

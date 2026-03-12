@@ -86,7 +86,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onActivated, onDeactivated, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 
 const status = ref({ nodeVersion: '', openclawVersion: '', openclawRunning: false, cpuUsage: 0, memoryUsage: 0, taskCount: 0 })
@@ -126,12 +126,13 @@ async function quickAction(action) {
   } catch (e) { ElMessage.error('请求失败: ' + e.message) }
 }
 
-onMounted(() => {
+onActivated(() => {
   loadStatus()
   loadLogs()
   pollTimer = setInterval(() => { loadStatus(); loadLogs() }, 5000)
 })
-onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
+onDeactivated(() => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null } })
+onUnmounted(() => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null } })
 </script>
 
 <style scoped>

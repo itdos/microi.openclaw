@@ -57,7 +57,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onActivated } from 'vue'
 import { ElMessage } from 'element-plus'
 
 const mode = ref('visual')
@@ -109,24 +109,41 @@ function applyTemplate(t) {
 
 async function saveConfig() {
   saving.value = true
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 5000)
   try {
     let body
     if (mode.value === 'json') {
       body = { json: jsonContent.value }
     } else {
-      body = { visual: { provider: visual.provider, apiKey: visual.apiKey, model: visual.model, baseUrl: visual.baseUrl, gatewayPort: visual.gatewayPort, logLevel: visual.logLevel } }
+      body = {
+        config: {
+          provider: visual.provider,
+          apiKey: visual.apiKey,
+          model: visual.model,
+          baseUrl: visual.baseUrl,
+          gateway: { port: visual.gatewayPort, logLevel: visual.logLevel }
+        }
+      }
     }
-    const res = await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const res = await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal })
     const data = await res.json()
     if (data.success) {
       ElMessage.success('配置已保存')
       await loadConfig()
-    } else ElMessage.error(data.message || '保存失败')
-  } catch (e) { ElMessage.error('保存失败: ' + e.message) }
-  finally { saving.value = false }
+    } else {
+      ElMessage.error(data.message || '保存失败')
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') ElMessage.error('保存超时（5秒），请检查服务是否正常运行')
+    else ElMessage.error('保存失败: ' + e.message)
+  } finally {
+    clearTimeout(timeout)
+    saving.value = false
+  }
 }
 
-onMounted(() => { loadConfig(); loadTemplates() })
+onActivated(() => { loadConfig(); loadTemplates() })
 </script>
 
 <style scoped>

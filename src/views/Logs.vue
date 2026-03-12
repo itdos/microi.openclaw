@@ -36,7 +36,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onActivated, onDeactivated, onUnmounted, nextTick } from 'vue'
 
 const logs = ref([])
 const logLevel = ref('all')
@@ -44,6 +44,7 @@ const autoScroll = ref(true)
 const wsConnected = ref(false)
 const logContainer = ref(null)
 let ws = null
+let wsActive = false
 
 const filteredLogs = computed(() => {
   if (logLevel.value === 'all') return logs.value
@@ -73,6 +74,7 @@ function parseLine(raw) {
 }
 
 function connectWS() {
+  if (!wsActive) return
   try {
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     ws = new WebSocket(`${protocol}//${location.host}/ws/logs`)
@@ -86,7 +88,7 @@ function connectWS() {
     }
     ws.onclose = () => {
       wsConnected.value = false
-      setTimeout(connectWS, 3000)
+      if (wsActive) setTimeout(connectWS, 3000)
     }
     ws.onerror = () => { wsConnected.value = false }
   } catch { wsConnected.value = false }
@@ -103,8 +105,9 @@ async function loadHistory() {
   } catch { /* ignore */ }
 }
 
-onMounted(() => { loadHistory(); connectWS() })
-onUnmounted(() => { if (ws) ws.close() })
+onActivated(() => { wsActive = true; loadHistory(); connectWS() })
+onDeactivated(() => { wsActive = false; if (ws) { ws.close(); ws = null } })
+onUnmounted(() => { wsActive = false; if (ws) { ws.close(); ws = null } })
 </script>
 
 <style scoped>
