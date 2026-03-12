@@ -19,6 +19,7 @@ const openclawDir = isPacked
 // 注入给 server/utils.js 使用
 process.env.OPENCLAW_DIR = openclawDir
 process.env.APP_ROOT = rootDir
+process.env.USER_DATA_DIR = userDataDir
 
 let mainWindow = null
 let serverInstance = null
@@ -31,13 +32,8 @@ function getServerPort() {
 function startServer() {
   return new Promise((resolve, reject) => {
     try {
-      // 服务端代码路径
-      const serverPath = isPacked
-        ? path.join(process.resourcesPath, 'server')
-        : path.join(__dirname, '..', 'server')
-
-      // 清除 require cache 以便重新加载
-      const serverIndex = path.join(serverPath, 'index.js')
+      // server 代码在 asar 内部，用相对路径加载（打包和开发模式通用）
+      const serverIndex = path.join(__dirname, '..', 'server', 'index.js')
       const { server } = require(serverIndex)
 
       server.on('listening', () => {

@@ -35,7 +35,8 @@ async function startService() {
     openclawProcess = spawn(pythonPath, ['main.py'], {
       cwd: OPENCLAW_DIR,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, PYTHONUNBUFFERED: '1' }
+      env: { ...process.env, PYTHONUNBUFFERED: '1' },
+      shell: true
     })
 
     processStartTime = new Date()

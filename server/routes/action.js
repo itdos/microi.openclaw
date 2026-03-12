@@ -6,7 +6,7 @@ const router = express.Router()
 const { exec } = require('child_process')
 const os = require('os')
 const path = require('path')
-const { execAsync, getPythonPath, getPipPath, OPENCLAW_DIR } = require('../utils')
+const { execAsync, getPythonPath, getPipPath, getGitPath, OPENCLAW_DIR } = require('../utils')
 
 router.post('/', async (req, res) => {
   const { action } = req.body
@@ -16,18 +16,17 @@ router.post('/', async (req, res) => {
       // 一键安装全部依赖
       try {
         const pythonPath = await getPythonPath()
-        if (!pythonPath) return res.json({ success: false, message: 'Python 未安装，请先到 https://www.python.org/downloads/ 下载安装 Python 3.10+' })
-        const pipPath = await getPipPath() || `${pythonPath} -m pip`
+        if (!pythonPath) return res.json({ success: false, message: 'Python 未安装，请先在环境管理中安装 Python' })
         if (global.broadcastLog) global.broadcastLog('[INFO] 开始安装 OpenClaw 依赖...')
         const reqFile = path.join(OPENCLAW_DIR, 'requirements.txt')
         const fs = require('fs')
         if (fs.existsSync(reqFile)) {
-          await execAsync(`${pipPath} install -r requirements.txt`, { cwd: OPENCLAW_DIR, timeout: 300000 })
+          await execAsync(`"${pythonPath}" -m pip install -r requirements.txt`, { cwd: OPENCLAW_DIR, timeout: 300000 })
           if (global.broadcastLog) global.broadcastLog('[INFO] Python 依赖安装完成')
         }
         if (global.broadcastLog) global.broadcastLog('[INFO] 开始安装 Playwright + Chromium...')
-        await execAsync(`${pipPath} install playwright`, { cwd: OPENCLAW_DIR, timeout: 300000 })
-        await execAsync(`${pythonPath} -m playwright install chromium`, { cwd: OPENCLAW_DIR, timeout: 600000 })
+        await execAsync(`"${pythonPath}" -m pip install playwright`, { cwd: OPENCLAW_DIR, timeout: 300000 })
+        await execAsync(`"${pythonPath}" -m playwright install chromium`, { timeout: 600000 })
         if (global.broadcastLog) global.broadcastLog('[INFO] 环境安装完成 ✅')
         res.json({ success: true, message: '环境安装完成' })
       } catch (e) {
@@ -63,7 +62,9 @@ router.post('/', async (req, res) => {
     }
     case 'update': {
       try {
-        const { stdout } = await execAsync('git pull', { cwd: OPENCLAW_DIR })
+        const gitPath = await getGitPath()
+        if (!gitPath) return res.json({ success: false, message: 'Git 未安装，请先在环境管理中安装 Git' })
+        const { stdout } = await execAsync(`"${gitPath}" pull`, { cwd: OPENCLAW_DIR })
         if (global.broadcastLog) global.broadcastLog(`[INFO] Git pull: ${stdout}`)
         res.json({ success: true, message: stdout || '已是最新版本' })
       } catch (e) {
