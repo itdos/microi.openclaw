@@ -1,0 +1,40 @@
+directories:
+  output: release
+  buildResources: build
+appId: net.microi.openclaw
+productName: Microi.OpenClaw
+files:
+  - filter:
+      - electron/**/*
+      - server/**/*
+      - scripts/**/*
+      - package.json
+extraResources:
+  - from: dist
+    to: dist
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: electron/icon.png
+nsis:
+  oneClick: false
+  perMachine: true
+  allowToChangeInstallationDirectory: true
+  installerLanguages:
+    - zh_CN
+    - en_US
+  shortcutName: Microi.OpenClaw
+mac:
+  target:
+    - dmg
+  icon: electron/icon.png
+  category: public.app-category.developer-tools
+linux:
+  target:
+    - AppImage
+    - deb
+  icon: electron/icon.png
+  category: Development
+electronVersion: 33.4.11

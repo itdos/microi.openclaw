@@ -6,7 +6,8 @@ OpenClaw/
 
 # 构建产物
 dist/
-release/
+# release/
+release/win-unpacked/
 
 # 运行时配置
 remote.config.json
