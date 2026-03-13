@@ -50,10 +50,12 @@
 | 📦 环境检测 | 自动检测 Node.js 22+、npm、OpenClaw CLI、Git 是否已安装 |
 | 🚀 一键安装 | 全自动下载安装 Node.js 22 便携版 + `npm install -g openclaw` + MinGit |
 | ▶️ 服务管理 | 启动/停止/重启 OpenClaw Gateway，显示 PID、运行时间、实时输出 |
+| � 资源监控 | CPU / 内存 / 网络实时监控，**即使服务未启动也能查看系统资源** |
 | 📋 实时日志 | WebSocket 实时推送日志，支持级别过滤、自动滚动 |
 | ⚙️ 配置编辑 | 可视化编辑模型/Gateway 配置，内置 DeepSeek/Qwen/Ollama/GPT/Claude 模板 |
+| 🌍 浏览器自动化 | 配置 Chromium / Chrome 路径，支持 headless/headed 模式，为 AI 赋予浏览器能力 |
+| 🧩 插件管理 | 安装/查看 OpenClaw 插件（微信、语音、Teams 等），支持 **npm / CDN 双源** 切换 |
 | 🌐 网络信息 | 显示内网 IP + 外网 IP + 服务端口，方便路由器端口映射 |
-| 📊 系统监控 | CPU / 内存使用率实时显示 |
 | 🔗 远程连接 | 心跳上报到 Microi 平台，实现多节点统一管理 |
 | 📥 版本更新 | 一键 `npm update -g openclaw` 更新 |
 | 🔌 端口自适应 | 端口 5567 被占用时自动尝试下一个（最多 +10） |
@@ -79,8 +81,9 @@ microi.openclaw/
 │       ├── Chat.vue           # 💬 AI 对话 (聊天框)
 │       ├── Home.vue           # 主页 (状态+快捷操作)
 │       ├── Environment.vue    # 环境管理
-│       ├── Service.vue        # 服务管理
-│       ├── Config.vue         # 配置编辑 (模型模板)
+│       ├── Service.vue        # 服务管理 (资源监控始终显示)
+│       ├── Config.vue         # 配置编辑 (模型模板 + 浏览器自动化)
+│       ├── Plugins.vue        # 🧩 插件管理 (npm/CDN 双源)
 │       ├── Logs.vue           # 实时日志
 │       └── Remote.vue         # 远程连接
 │
@@ -92,7 +95,8 @@ microi.openclaw/
 │       ├── chat.js            # 💬 AI 对话代理 (转发至 Gateway)
 │       ├── env.js             # 环境检测与自动安装
 │       ├── service.js         # Gateway 启停
-│       ├── config.js          # 配置读写 (openclaw.json)
+│       ├── config.js          # 配置读写 (openclaw.json + 浏览器配置)
+│       ├── plugins.js         # 🧩 插件管理 (npm/CDN 双源安装)
 │       ├── logs.js            # 日志读取
 │       ├── status.js          # 系统状态 + 网络信息
 │       ├── machine.js         # 机器信息
@@ -263,6 +267,64 @@ npm run build:linux
 
 ---
 
+## 🧩 插件管理
+
+OpenClaw 支持通过插件扩展 AI 能力（微信、语音通话、Teams 等）。本工具提供可视化的插件管理界面。
+
+### 安装方式
+
+| 方式 | 说明 |
+|---|---|
+| **推荐插件** | 在插件管理页面，点击推荐列表中的「安装」按钮 |
+| **手动安装** | 输入 npm 包名，点击「安装」（如 `@icesword760/openclaw-wechat`） |
+
+### 下载源切换
+
+支持 **npm 官方源** 和 **CDN 加速源** 两种下载方式：
+
+| 下载源 | 说明 |
+|---|---|
+| npm 官方源 | 默认方式，通过 `openclaw plugins install` 在线安装 |
+| CDN 加速源 | 从自定义 CDN 下载 tgz 包后本地安装，**国内网络推荐** |
+
+CDN 默认地址为 `https://static.itdos.com/openclaw`，可在插件管理页面修改。
+
+#### CDN 目录结构
+
+如果你需要自建 CDN 源，请按以下结构放置文件：
+
+```
+https://your-cdn.com/openclaw/
+├── plugins/
+│   ├── @icesword760/openclaw-wechat/latest.tgz
+│   ├── @openclaw/voice-call/latest.tgz
+│   ├── @openclaw/msteams/latest.tgz
+│   └── ...
+```
+
+### 推荐插件
+
+| 插件 | 说明 |
+|---|---|
+| 💬 `@icesword760/openclaw-wechat` | 微信消息监控、自动回复、群管理 |
+| 📞 `@openclaw/voice-call` | AI 语音通话能力 |
+| 👥 `@openclaw/msteams` | Microsoft Teams 频道集成 |
+| 🔗 `@openclaw/matrix` | Matrix 通道集成 |
+| 📡 `@openclaw/nostr` | Nostr 去中心化通道 |
+
+---
+
+## 🌍 浏览器自动化
+
+在 **配置编辑** 页面可以配置浏览器自动化参数，为 AI 赋予浏览器操作能力：
+
+| 配置项 | 说明 |
+|---|---|
+| Chromium 路径 | 指定 Chromium / Chrome 可执行文件路径 |
+| Headless 模式 | 开启后浏览器在后台运行，不显示窗口 |
+
+---
+
 ## ❓ 常见问题
 
 ### Q: 一键安装卡住或失败？
@@ -291,6 +353,12 @@ npm install -g openclaw@latest
 ### Q: 如何从外网访问？
 
 侧边栏底部显示当前服务的内网 IP 和端口。在路由器设置端口映射（将外网端口映射到该 IP:端口）即可外网访问。
+
+### Q: 安装插件超时或失败？
+
+1. 切换下载源：在 **插件管理** 页面将下载源切换为 **CDN 加速源**
+2. CDN 方式从 `https://static.itdos.com/openclaw` 下载，国内网络更稳定
+3. 如果 CDN 也失败，检查网络连接或联系管理员确认 CDN 资源已上传
 
 ---
 

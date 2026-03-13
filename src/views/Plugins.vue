@@ -49,11 +49,27 @@
       </div>
     </div>
 
+    <!-- 下载源设置 -->
+    <div class="section">
+      <h3 class="section-title">⚡ 下载源</h3>
+      <div class="source-row">
+        <el-radio-group v-model="downloadSource" @change="switchSource" class="source-radio">
+          <el-radio value="npm">npm 官方源</el-radio>
+          <el-radio value="cdn">CDN 加速源</el-radio>
+        </el-radio-group>
+        <div v-if="downloadSource === 'cdn'" class="cdn-url-row">
+          <el-input v-model="cdnBaseUrl" class="cdn-input" placeholder="CDN 地址" @blur="switchSource(downloadSource)" />
+        </div>
+        <span class="source-hint" v-if="downloadSource === 'cdn'">插件将从 CDN 下载 tgz 包安装，适合国内网络</span>
+        <span class="source-hint" v-else>使用 openclaw CLI 原生 npm 安装</span>
+      </div>
+    </div>
+
     <!-- 手动安装 -->
     <div class="section">
       <h3 class="section-title">🔧 手动安装</h3>
       <div class="manual-install">
-        <el-input v-model="manualPkg" class="manual-input" placeholder="输入 npm 包名，如 @icesword760/openclaw-wechat" />
+        <el-input v-model="manualPkg" class="manual-input" placeholder="输入包名，如 @icesword760/openclaw-wechat" />
         <el-button class="btn-glow" :loading="installing === manualPkg" @click="installPlugin(manualPkg)" :disabled="!manualPkg.trim()">📥 安装</el-button>
       </div>
     </div>
@@ -78,9 +94,35 @@ const loadingInstalled = ref(false)
 const installing = ref('')
 const manualPkg = ref('')
 const installLog = ref([])
+const downloadSource = ref('npm')
+const cdnBaseUrl = ref('https://static.itdos.com/openclaw')
 
 function isInstalled(name) {
   return installedPlugins.value.some(p => p.name === name)
+}
+
+async function loadSourceConfig() {
+  try {
+    const res = await fetch('/api/plugins/source')
+    const data = await res.json()
+    downloadSource.value = data.source || 'npm'
+    cdnBaseUrl.value = data.cdnBaseUrl || 'https://static.itdos.com/openclaw'
+  } catch {}
+}
+
+async function switchSource(val) {
+  try {
+    const res = await fetch('/api/plugins/source', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: downloadSource.value, cdnBaseUrl: cdnBaseUrl.value })
+    })
+    const data = await res.json()
+    if (data.success) ElMessage.success(data.message)
+    else ElMessage.error(data.message)
+  } catch (e) {
+    ElMessage.error('切换失败: ' + e.message)
+  }
 }
 
 async function loadPlugins() {
@@ -127,7 +169,7 @@ async function installPlugin(name) {
   }
 }
 
-onActivated(() => { loadPlugins() })
+onActivated(() => { loadPlugins(); loadSourceConfig() })
 </script>
 
 <style scoped>
@@ -166,4 +208,14 @@ onActivated(() => { loadPlugins() })
 .log-line.success { color: #22c55e; }
 .log-line.error { color: #ef4444; }
 .log-line.info { color: #8b8fa3; }
+
+.source-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.source-radio { --el-radio-text-color: #d0d4e0; }
+:deep(.source-radio .el-radio__label) { color: #d0d4e0; }
+:deep(.source-radio .el-radio__input.is-checked .el-radio__inner) { background: #ef4444; border-color: #ef4444; }
+:deep(.source-radio .el-radio__input.is-checked + .el-radio__label) { color: #f0f0f5; }
+.cdn-url-row { display: flex; align-items: center; }
+.cdn-input { width: 320px; }
+:deep(.cdn-input .el-input__wrapper) { background: rgba(255,255,255,0.04) !important; border: 1px solid rgba(255,255,255,0.08) !important; box-shadow: none !important; border-radius: 8px !important; color: #d0d4e0 !important; }
+.source-hint { font-size: 12px; color: #6b7280; }
 </style>

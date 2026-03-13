@@ -34,7 +34,7 @@
     </div>
 
     <!-- 进程资源监控 -->
-    <div class="section" v-if="serviceRunning">
+    <div class="section">
       <h3 class="section-title">📊 资源占用</h3>
       <div class="metrics-row">
         <div class="metric-card">

@@ -28,7 +28,7 @@ const CONFIG_DIR = getAppConfigDir()
 const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json')
 
 /** 当前配置版本，新增字段时递增 */
-const CONFIG_VERSION = 1
+const CONFIG_VERSION = 2
 
 /** 默认配置 */
 const DEFAULT_CONFIG = {
@@ -43,6 +43,11 @@ const DEFAULT_CONFIG = {
   remote: {
     serverUrl: '',
     secretKey: ''
+  },
+  // 下载源配置
+  download: {
+    source: 'npm',          // 'npm' | 'cdn'
+    cdnBaseUrl: 'https://static.itdos.com/openclaw'
   }
 }
 
