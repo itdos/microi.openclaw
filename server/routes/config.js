@@ -10,24 +10,40 @@ const { OPENCLAW_HOME } = require('../utils')
 
 const CONFIG_FILE = path.join(OPENCLAW_HOME, 'openclaw.json')
 
+// provider → 环境变量名映射（OpenClaw 通过 env.vars 读取密钥）
+const PROVIDER_ENV_KEY = {
+  deepseek: 'DEEPSEEK_API_KEY',
+  openai: 'OPENAI_API_KEY',
+  anthropic: 'ANTHROPIC_API_KEY',
+  qwen: 'QWEN_PORTAL_API_KEY',
+  ollama: '',
+  custom: 'OPENAI_API_KEY'
+}
+
 // 默认 DeepSeek 配置模板
 const DEEPSEEK_TEMPLATE = {
   auth: {
     profiles: {
       'deepseek:default': {
         provider: 'deepseek',
-        mode: 'api_key',
-        apiKey: ''
+        mode: 'api_key'
       }
     }
   },
+  env: { vars: { DEEPSEEK_API_KEY: '' } },
   agents: {
     defaults: {
       model: {
         primary: 'deepseek/deepseek-chat'
       }
     }
-  }
+  },
+  gateway: {
+    mode: 'local',
+    port: 18789,
+    http: { endpoints: { chatCompletions: { enabled: true } } }
+  },
+  logging: { level: 'info' }
 }
 
 // GET /api/config - 读取配置
@@ -64,19 +80,31 @@ router.post('/', (req, res) => {
 
       // 合并模型配置
       if (config.provider || config.apiKey || config.model) {
-        base.auth = base.auth || {}
-        base.auth.profiles = base.auth.profiles || {}
-
         const provider = config.provider || 'deepseek'
         const profileKey = `${provider}:default`
-        base.auth.profiles[profileKey] = {
-          provider: provider,
-          mode: 'api_key',
-          apiKey: config.apiKey || ''
+
+        // auth.profiles 只存元数据（不存 apiKey，OpenClaw 不允许）
+        base.auth = base.auth || {}
+        base.auth.profiles = base.auth.profiles || {}
+        base.auth.profiles[profileKey] = { provider, mode: 'api_key' }
+
+        // API Key 存到 env.vars（OpenClaw 从环境变量读取密钥）
+        if (config.apiKey) {
+          base.env = base.env || {}
+          base.env.vars = base.env.vars || {}
+          const envKey = PROVIDER_ENV_KEY[provider] || 'OPENAI_API_KEY'
+          if (envKey) base.env.vars[envKey] = config.apiKey
         }
-        // 如果 provider 需要自定义 baseUrl
+
+        // 自定义 baseUrl 存到 env.vars
         if (config.baseUrl) {
-          base.auth.profiles[profileKey].baseUrl = config.baseUrl
+          base.env = base.env || {}
+          base.env.vars = base.env.vars || {}
+          // 常见的 base URL 环境变量
+          const baseEnvKey = provider === 'openai' ? 'OPENAI_API_BASE'
+            : provider === 'anthropic' ? 'ANTHROPIC_API_BASE'
+            : `${provider.toUpperCase()}_API_BASE`
+          base.env.vars[baseEnvKey] = config.baseUrl
         }
 
         base.agents = base.agents || {}
@@ -87,18 +115,23 @@ router.post('/', (req, res) => {
         }
       }
 
-      // 合并 Gateway 配置
+      // 合并 Gateway 配置（只取 port）
       if (config.gateway) {
-        base.gateway = { ...base.gateway, ...config.gateway }
+        base.gateway = base.gateway || {}
+        if (config.gateway.port) base.gateway.port = config.gateway.port
       }
 
-      // 自动启用 Gateway HTTP Chat Completions 端点（AI 对话依赖此端点）
+      // logLevel → 顶层 logging（非 gateway 下）
+      if (config.logLevel) {
+        base.logging = { level: config.logLevel }
+      }
+
+      // 确保 gateway.mode = local 且启用 chatCompletions
       base.gateway = base.gateway || {}
+      base.gateway.mode = 'local'
       base.gateway.http = base.gateway.http || {}
       base.gateway.http.endpoints = base.gateway.http.endpoints || {}
-      if (!base.gateway.http.endpoints.chatCompletions) {
-        base.gateway.http.endpoints.chatCompletions = { enabled: true }
-      }
+      base.gateway.http.endpoints.chatCompletions = { enabled: true }
 
       content = JSON.stringify(base, null, 2)
     }

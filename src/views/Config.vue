@@ -79,15 +79,19 @@ async function loadConfig() {
         if (profileKey) {
           const prof = p.auth.profiles[profileKey]
           visual.provider = prof.provider || 'deepseek'
-          visual.apiKey = prof.apiKey || ''
-          visual.baseUrl = prof.baseUrl || ''
         }
       }
+      // API Key 从 env.vars 读取（OpenClaw 标准格式）
+      const envVars = p.env?.vars || {}
+      const provEnvMap = { deepseek: 'DEEPSEEK_API_KEY', openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', qwen: 'QWEN_PORTAL_API_KEY' }
+      visual.apiKey = envVars[provEnvMap[visual.provider]] || Object.values(envVars).find(v => typeof v === 'string' && v.startsWith('sk-')) || ''
+      visual.baseUrl = envVars[`${visual.provider.toUpperCase()}_API_BASE`] || ''
       // model
       if (p.agents?.defaults?.model?.primary) visual.model = p.agents.defaults.model.primary
       // gateway
       if (p.gateway?.port) visual.gatewayPort = p.gateway.port
-      if (p.gateway?.logLevel) visual.logLevel = p.gateway.logLevel
+      // logLevel 从顶层 logging 读取
+      if (p.logging?.level) visual.logLevel = p.logging.level
     }
   } catch (e) { ElMessage.error('加载配置失败: ' + e.message) }
 }
@@ -122,7 +126,8 @@ async function saveConfig() {
           apiKey: visual.apiKey,
           model: visual.model,
           baseUrl: visual.baseUrl,
-          gateway: { port: visual.gatewayPort, logLevel: visual.logLevel }
+          gateway: { port: visual.gatewayPort },
+          logLevel: visual.logLevel
         }
       }
     }

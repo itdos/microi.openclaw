@@ -21,6 +21,15 @@ function readConfig() {
   } catch { return null }
 }
 
+// provider → 环境变量名映射
+const PROVIDER_ENV_KEY = {
+  deepseek: 'DEEPSEEK_API_KEY',
+  openai: 'OPENAI_API_KEY',
+  anthropic: 'ANTHROPIC_API_KEY',
+  qwen: 'QWEN_PORTAL_API_KEY',
+  custom: 'OPENAI_API_KEY'
+}
+
 /** 从配置中读取 LLM 信息 */
 function getModelConfig(config) {
   if (!config) return null
@@ -28,11 +37,18 @@ function getModelConfig(config) {
   const profileKey = Object.keys(profiles)[0]
   if (!profileKey) return null
   const profile = profiles[profileKey]
+  const provider = profile.provider || 'openai'
   const model = config.agents?.defaults?.model?.primary || ''
+
+  // API Key 从 env.vars 读取（OpenClaw 标准格式）
+  const envVars = config.env?.vars || {}
+  const envKey = PROVIDER_ENV_KEY[provider] || 'OPENAI_API_KEY'
+  const apiKey = envVars[envKey] || Object.values(envVars).find(v => typeof v === 'string' && v.startsWith('sk-')) || ''
+
   return {
-    provider: profile.provider || 'openai',
-    apiKey: profile.apiKey || '',
-    baseUrl: profile.baseUrl || '',
+    provider,
+    apiKey,
+    baseUrl: envVars[`${provider.toUpperCase()}_API_BASE`] || '',
     model: model.includes('/') ? model.split('/').pop() : model,
     fullModel: model
   }
