@@ -5,10 +5,136 @@
         <h1 class="title">🧩 插件管理</h1>
         <p class="subtitle">安装和管理 OpenClaw 插件，扩展 AI 能力（微信、浏览器、语音等）</p>
       </div>
-      <el-button class="btn-ghost" @click="loadPlugins">🔄 刷新</el-button>
+      <el-button class="btn-ghost" @click="loadAll">🔄 刷新</el-button>
     </div>
 
-    <!-- 已安装插件 -->
+    <!-- ========== 微信 AI 机器人一键配置 ========== -->
+    <div class="section wechat-section">
+      <div class="section-header" @click="wxExpanded = !wxExpanded">
+        <h3 class="section-title" style="margin-bottom:0;cursor:pointer">
+          💬 微信 AI 机器人 — 一键配置
+          <span class="expand-arrow">{{ wxExpanded ? '▼' : '▶' }}</span>
+        </h3>
+        <span class="wizard-status" v-if="!wxExpanded">
+          <template v-if="wxAllDone">✅ 已配置完成</template>
+          <template v-else>进度 {{ wxDoneCount }}/5</template>
+        </span>
+      </div>
+
+      <div v-show="wxExpanded" class="wizard">
+        <p class="wizard-desc">通过以下步骤，将 WeChatPadPro 服务 + OpenClaw 微信插件配置到可用状态，全程点鼠标即可。</p>
+
+        <!-- Step 1: 下载 WeChatPadPro -->
+        <div :class="['step', wxStep >= 1 ? 'active' : '', wx.installed ? 'done' : '']">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div class="step-title">下载 WeChatPadPro 服务</div>
+            <div class="step-desc">从 CDN 下载 WeChatPadPro 可执行程序（约 34MB，微信 iPad 协议服务端）</div>
+            <div class="step-actions" v-if="!wx.installed">
+              <el-button class="btn-glow" size="small" :loading="wxBusy === 'download'" @click="wxDownload">📥 一键下载</el-button>
+            </div>
+            <div class="step-result" v-else>
+              <span class="tag-ok">✅ 已安装</span>
+              <span class="step-detail" v-if="wx.version">{{ wx.version }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: 配置 .env -->
+        <div :class="['step', wxStep >= 2 ? 'active' : '', wx.installed ? 'done' : '']">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div class="step-title">配置基础参数</div>
+            <div class="step-desc">端口、管理密钥、Redis 和 MySQL 连接。通常保持默认即可</div>
+            <div class="step-actions" v-if="wx.installed">
+              <div class="env-form">
+                <div class="env-row">
+                  <label>服务端口</label>
+                  <el-input v-model="wxEnv.PORT" size="small" class="env-input" />
+                </div>
+                <div class="env-row">
+                  <label>管理密钥</label>
+                  <el-input v-model="wxEnv.ADMIN_KEY" size="small" class="env-input" />
+                </div>
+                <div class="env-row">
+                  <label>Redis 地址</label>
+                  <el-input v-model="wxEnv.REDIS_HOST" size="small" class="env-input" placeholder="127.0.0.1" />
+                </div>
+                <div class="env-row">
+                  <label>Redis 端口</label>
+                  <el-input v-model="wxEnv.REDIS_PORT" size="small" class="env-input" placeholder="6379" />
+                </div>
+                <div class="env-row">
+                  <label>MySQL 连接串</label>
+                  <el-input v-model="wxEnv.MYSQL_CONNECT_STR" size="small" class="env-input env-input-wide" placeholder="user:pass@tcp(host:3306)/db?charset=utf8mb4&parseTime=true&loc=Local" />
+                </div>
+              </div>
+              <el-button size="small" class="btn-install" @click="wxSaveEnv" :loading="wxBusy === 'env'">💾 保存配置</el-button>
+            </div>
+            <div v-else class="step-locked">请先完成第 1 步</div>
+          </div>
+        </div>
+
+        <!-- Step 3: 启动 WeChatPadPro -->
+        <div :class="['step', wxStep >= 3 ? 'active' : '', wx.running ? 'done' : '']">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">启动 WeChatPadPro 服务</div>
+            <div class="step-desc">启动服务后才能生成 Token 和登录微信</div>
+            <div class="step-actions" v-if="wx.installed">
+              <el-button v-if="!wx.running" class="btn-glow" size="small" :loading="wxBusy === 'start'" @click="wxStart">🚀 启动服务</el-button>
+              <template v-else>
+                <span class="tag-ok">✅ 运行中</span>
+                <span class="step-detail">端口 {{ wx.port }}</span>
+                <el-button size="small" class="btn-ghost" :loading="wxBusy === 'stop'" @click="wxStop" style="margin-left:12px">⏹ 停止</el-button>
+              </template>
+            </div>
+            <div v-else class="step-locked">请先完成第 1 步</div>
+          </div>
+        </div>
+
+        <!-- Step 4: 生成 Token -->
+        <div :class="['step', wxStep >= 4 ? 'active' : '', wx.token ? 'done' : '']">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <div class="step-title">生成授权 Token</div>
+            <div class="step-desc">Token 用于 OpenClaw 微信插件连接 WeChatPadPro 服务</div>
+            <div class="step-actions" v-if="wx.running">
+              <el-button class="btn-install" size="small" :loading="wxBusy === 'token'" @click="wxGenToken">🔑 生成 Token</el-button>
+              <div v-if="wx.token" class="token-display">
+                <span class="tag-ok">✅</span>
+                <code>{{ wx.token.length > 40 ? wx.token.slice(0, 40) + '...' : wx.token }}</code>
+              </div>
+            </div>
+            <div v-else class="step-locked">请先启动服务（第 3 步）</div>
+          </div>
+        </div>
+
+        <!-- Step 5: 安装插件 + 写入配置 -->
+        <div :class="['step', wxStep >= 5 ? 'active' : '', wxAllDone ? 'done' : '']">
+          <div class="step-num">5</div>
+          <div class="step-body">
+            <div class="step-title">安装微信插件 &amp; 应用配置</div>
+            <div class="step-desc">安装 @icesword760/openclaw-wechat 插件，并自动将 Token、地址写入 openclaw.json</div>
+            <div class="step-actions" v-if="wx.token">
+              <div class="step-btns">
+                <el-button class="btn-glow" size="small" :loading="installing === '@icesword760/openclaw-wechat'" @click="installPlugin('@icesword760/openclaw-wechat')" :disabled="isInstalled('@icesword760/openclaw-wechat')">
+                  {{ isInstalled('@icesword760/openclaw-wechat') ? '✅ 插件已安装' : '📥 安装微信插件' }}
+                </el-button>
+                <el-button class="btn-install" size="small" :loading="wxBusy === 'apply'" @click="wxApplyConfig">📝 写入 OpenClaw 配置</el-button>
+              </div>
+              <div v-if="wxConfigApplied" class="step-result"><span class="tag-ok">✅ 配置已写入 openclaw.json</span></div>
+              <div v-if="wxAllDone" class="wizard-done">
+                🎉 全部完成！重启 Gateway 即可使用微信 AI 机器人
+              </div>
+            </div>
+            <div v-else class="step-locked">请先生成 Token（第 4 步）</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 已安装插件 ========== -->
     <div class="section">
       <h3 class="section-title">📦 已安装插件</h3>
       <div v-if="loadingInstalled" class="loading-text">加载中...</div>
@@ -85,9 +211,10 @@
 </template>
 
 <script setup>
-import { ref, onActivated } from 'vue'
+import { ref, computed, onActivated } from 'vue'
 import { ElMessage } from 'element-plus'
 
+// ============ 插件管理 ============
 const installedPlugins = ref([])
 const recommendedPlugins = ref([])
 const loadingInstalled = ref(false)
@@ -98,7 +225,8 @@ const downloadSource = ref('npm')
 const cdnBaseUrl = ref('https://static.itdos.com/openclaw')
 
 function isInstalled(name) {
-  return installedPlugins.value.some(p => p.name === name)
+  const shortName = name.split('/').pop().replace(/^openclaw-/, '')
+  return installedPlugins.value.some(p => p.name === name || p.name === shortName)
 }
 
 async function loadSourceConfig() {
@@ -155,7 +283,12 @@ async function installPlugin(name) {
     if (data.success) {
       ElMessage.success(data.message || '安装成功')
       installLog.value.push({ type: 'success', text: `[完成] ${name} 安装成功` })
-      if (data.output) installLog.value.push({ type: 'info', text: data.output })
+      if (data.output) {
+        const useful = data.output.split('\n')
+          .filter(l => !l.includes('Config warnings') && !l.includes('plugin id mismatch') && !l.includes('duplicate plugin id') && !l.includes('plugins.allow is empty') && !l.includes('plugins.entries.') && !l.includes('plugin already exists') && !l.includes('suspicious code pattern') && l.trim())
+          .join('\n').trim()
+        if (useful) installLog.value.push({ type: 'info', text: useful })
+      }
       await loadPlugins()
     } else {
       ElMessage.error(data.message || '安装失败')
@@ -169,7 +302,139 @@ async function installPlugin(name) {
   }
 }
 
-onActivated(() => { loadPlugins(); loadSourceConfig() })
+// ============ WeChatPadPro 一键配置 ============
+const wxExpanded = ref(true)
+const wxBusy = ref('')
+const wxConfigApplied = ref(false)
+
+const wx = ref({ installed: false, running: false, version: '', port: '1238', token: '', adminKey: '' })
+const wxEnv = ref({ PORT: '1238', ADMIN_KEY: '99999', REDIS_HOST: '127.0.0.1', REDIS_PORT: '6379', MYSQL_CONNECT_STR: '' })
+
+const wxStep = computed(() => {
+  if (wx.value.token) return 5
+  if (wx.value.running) return 4
+  if (wx.value.installed) return 3
+  return 1
+})
+const wxDoneCount = computed(() => {
+  let n = 0
+  if (wx.value.installed) n++
+  if (wx.value.installed) n++ // env 默认已有
+  if (wx.value.running) n++
+  if (wx.value.token) n++
+  if (wxConfigApplied.value && isInstalled('@icesword760/openclaw-wechat')) n++
+  return n
+})
+const wxAllDone = computed(() => wx.value.token && isInstalled('@icesword760/openclaw-wechat') && wxConfigApplied.value)
+
+async function wxLoadStatus() {
+  try {
+    const res = await fetch('/api/wechatpadpro/status')
+    const data = await res.json()
+    wx.value.installed = data.installed
+    wx.value.running = data.running
+    wx.value.version = data.version
+    wx.value.port = data.port
+    wx.value.token = data.token
+    wx.value.adminKey = data.adminKey
+    wxEnv.value.PORT = data.envConfig?.PORT || '1238'
+    wxEnv.value.ADMIN_KEY = data.envConfig?.ADMIN_KEY || '99999'
+    wxEnv.value.REDIS_HOST = data.envConfig?.REDIS_HOST || '127.0.0.1'
+    wxEnv.value.REDIS_PORT = data.envConfig?.REDIS_PORT || '6379'
+    wxEnv.value.MYSQL_CONNECT_STR = data.envConfig?.MYSQL_CONNECT_STR || ''
+  } catch {}
+}
+
+async function wxDownload() {
+  wxBusy.value = 'download'
+  try {
+    const res = await fetch('/api/wechatpadpro/download', { method: 'POST' })
+    const data = await res.json()
+    if (data.success) {
+      ElMessage.success(data.message)
+      await wxLoadStatus()
+    } else {
+      ElMessage.error(data.message)
+    }
+  } catch (e) { ElMessage.error('下载失败: ' + e.message) }
+  finally { wxBusy.value = '' }
+}
+
+async function wxSaveEnv() {
+  wxBusy.value = 'env'
+  try {
+    const res = await fetch('/api/wechatpadpro/env', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updates: wxEnv.value })
+    })
+    const data = await res.json()
+    if (data.success) ElMessage.success('配置已保存')
+    else ElMessage.error(data.message)
+  } catch (e) { ElMessage.error('保存失败: ' + e.message) }
+  finally { wxBusy.value = '' }
+}
+
+async function wxStart() {
+  wxBusy.value = 'start'
+  try {
+    const res = await fetch('/api/wechatpadpro/start', { method: 'POST' })
+    const data = await res.json()
+    if (data.success) { ElMessage.success(data.message); await wxLoadStatus() }
+    else ElMessage.error(data.message)
+  } catch (e) { ElMessage.error('启动失败: ' + e.message) }
+  finally { wxBusy.value = '' }
+}
+
+async function wxStop() {
+  wxBusy.value = 'stop'
+  try {
+    const res = await fetch('/api/wechatpadpro/stop', { method: 'POST' })
+    const data = await res.json()
+    ElMessage.success(data.message)
+    await wxLoadStatus()
+  } catch (e) { ElMessage.error('停止失败: ' + e.message) }
+  finally { wxBusy.value = '' }
+}
+
+async function wxGenToken() {
+  wxBusy.value = 'token'
+  try {
+    const res = await fetch('/api/wechatpadpro/gen-token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ days: 365 })
+    })
+    const data = await res.json()
+    if (data.success) { ElMessage.success(data.message); wx.value.token = data.token }
+    else ElMessage.error(data.message)
+  } catch (e) { ElMessage.error('生成 Token 失败: ' + e.message) }
+  finally { wxBusy.value = '' }
+}
+
+async function wxApplyConfig() {
+  wxBusy.value = 'apply'
+  try {
+    const res = await fetch('/api/wechatpadpro/apply-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: wx.value.token })
+    })
+    const data = await res.json()
+    if (data.success) { ElMessage.success(data.message); wxConfigApplied.value = true }
+    else ElMessage.error(data.message)
+  } catch (e) { ElMessage.error('写入配置失败: ' + e.message) }
+  finally { wxBusy.value = '' }
+}
+
+// ============ 初始化 ============
+function loadAll() {
+  loadPlugins()
+  loadSourceConfig()
+  wxLoadStatus()
+}
+
+onActivated(() => { loadAll() })
 </script>
 
 <style scoped>
@@ -218,4 +483,44 @@ onActivated(() => { loadPlugins(); loadSourceConfig() })
 .cdn-input { width: 320px; }
 :deep(.cdn-input .el-input__wrapper) { background: rgba(255,255,255,0.04) !important; border: 1px solid rgba(255,255,255,0.08) !important; box-shadow: none !important; border-radius: 8px !important; color: #d0d4e0 !important; }
 .source-hint { font-size: 12px; color: #6b7280; }
+
+/* ========== WeChatPadPro 向导 ========== */
+.wechat-section { background: rgba(255,255,255,0.015); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 18px 20px; }
+.section-header { display: flex; justify-content: space-between; align-items: center; }
+.expand-arrow { font-size: 11px; color: #6b7280; margin-left: 8px; }
+.wizard-status { font-size: 12px; color: #6b7280; }
+
+.wizard { margin-top: 14px; }
+.wizard-desc { font-size: 12px; color: #6b7280; margin-bottom: 16px; line-height: 1.6; }
+
+.step { display: flex; gap: 14px; padding: 14px 16px; margin-bottom: 10px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04); border-radius: 12px; opacity: 0.5; transition: all 0.25s; }
+.step.active { opacity: 1; border-color: rgba(255,255,255,0.08); }
+.step.done { border-color: rgba(34,197,94,0.2); background: rgba(34,197,94,0.03); }
+
+.step-num { width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,0.06); color: #6b7280; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.step.active .step-num { background: rgba(59,130,246,0.2); color: #3b82f6; }
+.step.done .step-num { background: rgba(34,197,94,0.2); color: #22c55e; }
+
+.step-body { flex: 1; min-width: 0; }
+.step-title { font-size: 14px; font-weight: 600; color: #e0e0e0; margin-bottom: 4px; }
+.step-desc { font-size: 12px; color: #6b7280; margin-bottom: 10px; }
+.step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.step-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.step-result { display: flex; align-items: center; gap: 8px; }
+.step-detail { font-size: 12px; color: #8b8fa3; font-family: 'Fira Code', 'Consolas', monospace; }
+.step-locked { font-size: 12px; color: #4b5563; font-style: italic; }
+
+.tag-ok { color: #22c55e; font-size: 13px; }
+.token-display { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.token-display code { font-size: 11px; color: #8b8fa3; background: rgba(0,0,0,0.3); padding: 3px 8px; border-radius: 6px; font-family: 'Fira Code', 'Consolas', monospace; }
+
+.env-form { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; width: 100%; }
+.env-row { display: flex; align-items: center; gap: 8px; }
+.env-row label { font-size: 12px; color: #8b8fa3; white-space: nowrap; min-width: 70px; }
+.env-input { width: 160px; }
+.env-input-wide { width: 380px; }
+:deep(.env-input .el-input__wrapper) { background: rgba(255,255,255,0.04) !important; border: 1px solid rgba(255,255,255,0.08) !important; box-shadow: none !important; border-radius: 6px !important; }
+:deep(.env-input .el-input__inner) { color: #d0d4e0 !important; font-size: 12px; }
+
+.wizard-done { margin-top: 10px; padding: 10px 14px; background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.15); border-radius: 10px; color: #22c55e; font-size: 13px; font-weight: 600; }
 </style>

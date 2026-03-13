@@ -48,6 +48,11 @@ const DEFAULT_CONFIG = {
   download: {
     source: 'npm',          // 'npm' | 'cdn'
     cdnBaseUrl: 'https://static.itdos.com/openclaw'
+  },
+  // WeChatPadPro 配置
+  wechatPadPro: {
+    token: '',
+    serverUrl: 'http://127.0.0.1:1238'
   }
 }
 

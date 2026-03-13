@@ -1,4 +1,4 @@
-# 🦞 Microi.OpenClaw
+﻿# 🦞 Microi.OpenClaw
 
 **OpenClaw 本地管理工具** —— AI 智能助手网关 · 一键环境搭建 · 多模型接入 · 可独立运行/可接入 Microi 平台
 
@@ -15,16 +15,28 @@
 
 ## 📖 简介
 
-`Microi.OpenClaw` 是 [OpenClaw](https://github.com/openclaw/openclaw) 的 **本地桌面管理工具**（Electron exe），帮助你在 Windows / macOS / Linux 上：
+`Microi.OpenClaw` 是 [OpenClaw](https://github.com/openclaw/openclaw) 的 **本地桌面管理工具**（Electron + Vue 3），支持 Windows / macOS / Linux。
 
-1. **一键安装** Node.js 22 + OpenClaw CLI（全自动，无需手动配置）
-2. **内置 AI 对话** 聊天界面输入自然语言即可与 AI 交互
-3. **多模型支持** DeepSeek-V3、通义千问 (Qwen)、Ollama、GPT-4o、Claude 等，一键切换
-4. **可视化管理** OpenClaw Gateway 服务的启动/停止/重启
-5. **实时查看** 运行日志和系统资源（CPU/内存/网络）
-6. **配置编辑** openclaw.json（可视化 + JSON 源码双模式 + 模型模板快选）
-7. **显示 IP+端口** 内网/外网 IP 及服务端口，方便路由器端口映射
-8. **远程连接** [Microi 吾码低代码平台](https://microi.net)，实现云端统一管理多节点
+### 核心功能
+
+| 功能 | 说明 |
+|---|---|
+| 🚀 一键安装 | 全自动下载安装 Node.js 22 便携版 + OpenClaw CLI + MinGit，无需手动配置 |
+| 💬 AI 对话 | 内置聊天界面，自然语言与 AI 实时交互，支持流式输出 (SSE) |
+| 🤖 多模型接入 | 支持 **DeepSeek-V3**、**通义千问 (Qwen)**、**Ollama** 本地模型、GPT-4o、Claude 等，一键切换 |
+| ▶️ 服务管理 | 启动/停止/重启 OpenClaw Gateway，实时查看运行日志与 CPU/内存/网络监控 |
+| ⚙️ 配置编辑 | 可视化编辑 openclaw.json（可视化 + JSON 源码双模式 + 模型模板快选） |
+| 🌍 浏览器自动化 | 配置 Chromium / Chrome 路径，支持 headless/headed 模式，为 AI 赋予浏览器能力 |
+| 🔗 远程连接 | 接入 [Microi 吾码低代码平台](https://microi.net)，实现云端统一管理多节点 |
+
+### 🧩 插件管理（亮点）
+
+通过可视化插件市场，一键扩展 AI 能力，典型应用场景：
+
+- 🤖 **微信 AI 机器人** — 自动监控消息、智能回复、群管理（`@icesword760/openclaw-wechat`）
+- 📢 **全自动全平台发布** — 文章 / 评论一键同步推送到微信、Teams、Matrix、Nostr 等多个平台
+- 📞 **AI 语音通话** — 接入实时语音对话能力（`@openclaw/voice-call`）
+- 👥 **Microsoft Teams / Matrix / Nostr** — 多平台社交通道集成
 
 > 💡 本项目可 **完全独立运行**（自带 AI 对话和模型配置），也可搭配 **Microi 吾码低代码平台** 实现多节点集中管控。
 
@@ -39,27 +51,6 @@
 <img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_063222_139.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/itdos/img/20260313/5.png" style="margin: 5px;" /> 
 <img src="https://static.itdos.com/itdos/img/20260313/6.png" style="margin: 5px;" /> 
-
----
-
-## ✨ 功能特性
-
-| 功能 | 说明 |
-|---|---|
-| 💬 AI 对话 | 内置聊天界面，自然语言与 AI 实时交互，支持流式输出 (SSE) |
-| 🤖 多模型接入 | 支持 **DeepSeek-V3**、**通义千问 (Qwen)**、**Ollama** 本地模型、GPT-4o、Claude 等 |
-| 📦 环境检测 | 自动检测 Node.js 22+、npm、OpenClaw CLI、Git 是否已安装 |
-| 🚀 一键安装 | 全自动下载安装 Node.js 22 便携版 + `npm install -g openclaw` + MinGit |
-| ▶️ 服务管理 | 启动/停止/重启 OpenClaw Gateway，显示 PID、运行时间、实时输出 |
-| � 资源监控 | CPU / 内存 / 网络实时监控，**即使服务未启动也能查看系统资源** |
-| 📋 实时日志 | WebSocket 实时推送日志，支持级别过滤、自动滚动 |
-| ⚙️ 配置编辑 | 可视化编辑模型/Gateway 配置，内置 DeepSeek/Qwen/Ollama/GPT/Claude 模板 |
-| 🌍 浏览器自动化 | 配置 Chromium / Chrome 路径，支持 headless/headed 模式，为 AI 赋予浏览器能力 |
-| 🧩 插件管理 | 安装/查看 OpenClaw 插件（微信、语音、Teams 等），支持 **npm / CDN 双源** 切换 |
-| 🌐 网络信息 | 显示内网 IP + 外网 IP + 服务端口，方便路由器端口映射 |
-| 🔗 远程连接 | 心跳上报到 Microi 平台，实现多节点统一管理 |
-| 📥 版本更新 | 一键 `npm update -g openclaw` 更新 |
-| 🔌 端口自适应 | 端口 5567 被占用时自动尝试下一个（最多 +10） |
 
 ---
 
