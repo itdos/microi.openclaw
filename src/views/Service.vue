@@ -80,10 +80,32 @@ const metrics = reactive({ cpu: 0, memory: 0, threads: 0, connections: 0 })
 const processOutput = ref([])
 const outputRef = ref(null)
 let pollTimer = null
+let uptimeTimer = null
+let serviceStartTime = null
 let wsConnection = null
 let wsActive = false
 
 function barColor(val) { return val >= 90 ? '#ef4444' : val >= 70 ? '#f59e0b' : '#22c55e' }
+
+function formatUptime(startTime) {
+  if (!startTime) return ''
+  const diff = Math.floor((Date.now() - new Date(startTime).getTime()) / 1000)
+  const h = Math.floor(diff / 3600)
+  const m = Math.floor((diff % 3600) / 60)
+  const s = diff % 60
+  return `${h}h ${m}m ${s}s`
+}
+
+function startUptimeTimer() {
+  stopUptimeTimer()
+  uptimeTimer = setInterval(() => {
+    if (serviceStartTime) uptime.value = formatUptime(serviceStartTime)
+  }, 1000)
+}
+
+function stopUptimeTimer() {
+  if (uptimeTimer) { clearInterval(uptimeTimer); uptimeTimer = null }
+}
 function classifyLine(line) {
   if (/error|exception|traceback|\[ERR\]|\[错误\]|\[退出\].*异常|failed/i.test(line)) return 'error'
   if (/warn|⚠/i.test(line)) return 'warning'
@@ -99,8 +121,19 @@ async function loadStatus() {
     const wasRunning = serviceRunning.value
     serviceRunning.value = data.openclaw_running || false
     servicePid.value = data.openclaw_pid || 0
-    uptime.value = data.uptime || ''
     if (data.metrics) Object.assign(metrics, data.metrics)
+
+    // 用服务端 startTime 在本地每秒计算 uptime，避免频繁请求
+    if (data.startTime && serviceRunning.value) {
+      serviceStartTime = data.startTime
+      uptime.value = formatUptime(serviceStartTime)
+      if (!uptimeTimer) startUptimeTimer()
+    } else {
+      serviceStartTime = null
+      uptime.value = data.uptime || ''
+      stopUptimeTimer()
+    }
+
     // 如果刚刚从运行变为停止，自动拉取最新的服务端缓冲输出
     if (wasRunning && !serviceRunning.value) loadBufferedOutput()
   } catch { /* ignore */ }
@@ -169,11 +202,13 @@ onActivated(() => {
 })
 onDeactivated(() => {
   wsActive = false
+  stopUptimeTimer()
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
   if (wsConnection) { wsConnection.close(); wsConnection = null }
 })
 onUnmounted(() => {
   wsActive = false
+  stopUptimeTimer()
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
   if (wsConnection) { wsConnection.close(); wsConnection = null }
 })

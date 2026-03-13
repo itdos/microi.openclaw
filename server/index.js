@@ -18,6 +18,7 @@ const statusRouter = require('./routes/status')
 const machineRouter = require('./routes/machine')
 const actionRouter = require('./routes/action')
 const chatRouter = require('./routes/chat')
+const pluginsRouter = require('./routes/plugins')
 
 const app = express()
 const PORT = process.env.PORT || 5567
@@ -48,6 +49,7 @@ app.use('/api/status', statusRouter)
 app.use('/api/machine-info', machineRouter)
 app.use('/api/action', actionRouter)
 app.use('/api/chat', chatRouter)
+app.use('/api/plugins', pluginsRouter)
 
 // 网络信息API（内网IP+外网IP+端口+当前模型）
 app.get('/api/network-info', async (req, res) => {

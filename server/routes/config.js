@@ -7,6 +7,7 @@ const fs = require('fs')
 const path = require('path')
 const os = require('os')
 const { OPENCLAW_HOME } = require('../utils')
+const { readAppConfig, saveAppConfig, CONFIG_FILE: APP_CONFIG_FILE } = require('../app-config')
 
 const CONFIG_FILE = path.join(OPENCLAW_HOME, 'openclaw.json')
 
@@ -60,6 +61,29 @@ const PROVIDER_REGISTRY = {
   }
 }
 
+/**
+ * 从应用配置构建 OpenClaw 配置（重装恢复用）
+ */
+function buildOpenClawConfig(appCfg) {
+  const provider = appCfg.provider || 'deepseek'
+  const registry = PROVIDER_REGISTRY[provider] || PROVIDER_REGISTRY.deepseek
+  const baseUrl = appCfg.baseUrl || registry.baseUrl
+  const modelStr = appCfg.model || 'deepseek/deepseek-chat'
+  const shortModel = modelStr.includes('/') ? modelStr.split('/').slice(1).join('/') : modelStr
+  let modelsToRegister = [...registry.defaultModels]
+  if (!modelsToRegister.find(m => m.id === shortModel)) {
+    modelsToRegister.push({ id: shortModel, name: shortModel, input: ['text'], contextWindow: 65536 })
+  }
+  const providerEntry = { baseUrl, apiKey: appCfg.apiKey || '', models: modelsToRegister }
+  if (registry.api) providerEntry.api = registry.api
+  return {
+    models: { providers: { [provider]: providerEntry } },
+    agents: { defaults: { model: { primary: modelStr.includes('/') ? modelStr : `${provider}/${modelStr}` } } },
+    gateway: { mode: 'local', port: appCfg.gatewayPort || 18789, http: { endpoints: { chatCompletions: { enabled: true } } } },
+    logging: { level: appCfg.logLevel || 'info' }
+  }
+}
+
 // 默认 DeepSeek 配置模板
 const DEEPSEEK_TEMPLATE = {
   models: {
@@ -89,6 +113,15 @@ const DEEPSEEK_TEMPLATE = {
 router.get('/', (req, res) => {
   try {
     if (!fs.existsSync(CONFIG_FILE)) {
+      // OpenClaw 配置不存在，尝试从应用持久化配置恢复
+      const appCfg = readAppConfig()
+      if (appCfg.apiKey) {
+        // 有保存过的配置，自动重建 OpenClaw 配置文件
+        const restored = buildOpenClawConfig(appCfg)
+        fs.mkdirSync(OPENCLAW_HOME, { recursive: true })
+        fs.writeFileSync(CONFIG_FILE, JSON.stringify(restored, null, 2), 'utf-8')
+        return res.json({ json: JSON.stringify(restored, null, 2), parsed: restored, isDefault: false, restored: true })
+      }
       return res.json({ json: JSON.stringify(DEEPSEEK_TEMPLATE, null, 2), parsed: DEEPSEEK_TEMPLATE, isDefault: true })
     }
     const content = fs.readFileSync(CONFIG_FILE, 'utf-8')
@@ -178,6 +211,20 @@ router.post('/', (req, res) => {
         base.logging = { level: config.logLevel }
       }
 
+      // browser → 浏览器自动化配置
+      if (config.browser) {
+        base.browser = base.browser || {}
+        base.browser.enabled = config.browser.enabled !== false
+        if (config.browser.executablePath) {
+          base.browser.executablePath = config.browser.executablePath
+        }
+        if (config.browser.headless !== undefined) {
+          base.browser.headless = config.browser.headless
+        }
+        // 默认配置文件
+        base.browser.defaultProfile = base.browser.defaultProfile || 'openclaw'
+      }
+
       // 确保 gateway.mode = local 且启用 chatCompletions
       base.gateway = base.gateway || {}
       base.gateway.mode = 'local'
@@ -200,6 +247,21 @@ router.post('/', (req, res) => {
       fs.copyFileSync(CONFIG_FILE, CONFIG_FILE + '.bak')
     }
     fs.writeFileSync(CONFIG_FILE, content, 'utf-8')
+
+    // 同步保存到应用持久化配置（重装后可自动恢复）
+    if (config) {
+      try {
+        const appCfg = readAppConfig()
+        if (config.provider) appCfg.provider = config.provider
+        if (config.apiKey) appCfg.apiKey = config.apiKey
+        if (config.model) appCfg.model = config.model
+        if (config.baseUrl) appCfg.baseUrl = config.baseUrl
+        if (config.gateway && config.gateway.port) appCfg.gatewayPort = config.gateway.port
+        if (config.logLevel) appCfg.logLevel = config.logLevel
+        saveAppConfig(appCfg)
+      } catch { /* 持久化失败不影响主流程 */ }
+    }
+
     if (global.broadcastLog) global.broadcastLog('[INFO] 配置文件已保存')
     res.json({ success: true })
   } catch (e) {

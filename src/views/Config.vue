@@ -47,6 +47,14 @@
           <el-option label="debug" value="debug" /><el-option label="info" value="info" /><el-option label="warn" value="warn" /><el-option label="error" value="error" />
         </el-select></div>
       </div>
+
+      <div class="config-section">
+        <h3 class="sec-title">🌍 浏览器自动化</h3>
+        <p class="sec-desc">启用后 AI 可控制浏览器执行网页操作（如自动登录、发布文章等），基于 CDP 协议</p>
+        <div class="cfg-row"><span class="cfg-label">启用浏览器</span><el-switch v-model="visual.browserEnabled" /></div>
+        <div class="cfg-row" v-if="visual.browserEnabled"><span class="cfg-label">浏览器路径</span><el-input v-model="visual.browserPath" class="cfg-input" placeholder="留空自动检测 Chrome/Edge" /></div>
+        <div class="cfg-row" v-if="visual.browserEnabled"><span class="cfg-label">无头模式</span><el-switch v-model="visual.browserHeadless" /><span class="cfg-hint-inline">关闭后可看到浏览器操作过程</span></div>
+      </div>
     </div>
 
     <!-- JSON源码编辑 -->
@@ -64,7 +72,7 @@ const mode = ref('visual')
 const saving = ref(false)
 const jsonContent = ref('')
 const templates = ref([])
-const visual = reactive({ provider: 'deepseek', apiKey: '', model: 'deepseek/deepseek-chat', baseUrl: '', gatewayPort: 18789, logLevel: 'info' })
+const visual = reactive({ provider: 'deepseek', apiKey: '', model: 'deepseek/deepseek-chat', baseUrl: '', gatewayPort: 18789, logLevel: 'info', browserEnabled: false, browserPath: '', browserHeadless: false })
 
 async function loadConfig() {
   try {
@@ -96,6 +104,12 @@ async function loadConfig() {
       if (p.gateway?.port) visual.gatewayPort = p.gateway.port
       // logLevel 从顶层 logging 读取
       if (p.logging?.level) visual.logLevel = p.logging.level
+      // browser
+      if (p.browser) {
+        visual.browserEnabled = p.browser.enabled !== false
+        visual.browserPath = p.browser.executablePath || ''
+        visual.browserHeadless = p.browser.headless === true
+      }
     }
   } catch (e) { ElMessage.error('加载配置失败: ' + e.message) }
 }
@@ -131,7 +145,12 @@ async function saveConfig() {
           model: visual.model,
           baseUrl: visual.baseUrl,
           gateway: { port: visual.gatewayPort },
-          logLevel: visual.logLevel
+          logLevel: visual.logLevel,
+          browser: {
+            enabled: visual.browserEnabled,
+            executablePath: visual.browserPath || undefined,
+            headless: visual.browserHeadless
+          }
         }
       }
     }
@@ -174,6 +193,8 @@ onActivated(() => { loadConfig(); loadTemplates() })
 .cfg-label { font-size: 13px; color: #8b8fa3; min-width: 100px; }
 .cfg-input { max-width: 400px; }
 .cfg-hint { font-size: 11px; color: #f59e0b; margin-top: 4px; }
+.cfg-hint-inline { font-size: 11px; color: #6b7280; margin-left: 8px; }
+.sec-desc { font-size: 12px; color: #6b7280; margin: -8px 0 14px 0; }
 :deep(.cfg-input .el-input__wrapper), :deep(.cfg-input .el-textarea__inner) { background: rgba(255,255,255,0.04) !important; border: 1px solid rgba(255,255,255,0.08) !important; box-shadow: none !important; border-radius: 8px !important; color: #d0d4e0 !important; }
 
 .template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }

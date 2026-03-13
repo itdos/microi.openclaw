@@ -51,26 +51,46 @@ function isPortInUse(port) {
 }
 
 /**
- * 强制杀死占用指定端口的进程（Windows: netstat + taskkill）
+ * 强制杀死占用指定端口的进程（跨平台：Windows / macOS / Linux）
  */
 function killProcessOnPort(port) {
   try {
-    // 用 netstat 找占用端口的 PID
-    const output = execSync(`netstat -ano | findstr ":${port} "`, { encoding: 'utf8', timeout: 5000 })
-    const pids = new Set()
-    for (const line of output.split('\n')) {
-      const m = line.trim().match(/LISTENING\s+(\d+)/)
-      if (m) pids.add(m[1])
+    const isWin = process.platform === 'win32'
+    let pids = new Set()
+
+    if (isWin) {
+      // Windows: netstat + taskkill
+      const output = execSync(`netstat -ano | findstr ":${port} "`, { encoding: 'utf8', timeout: 5000 })
+      for (const line of output.split('\n')) {
+        const m = line.trim().match(/LISTENING\s+(\d+)/)
+        if (m) pids.add(m[1])
+      }
+      for (const pid of pids) {
+        if (pid === '0') continue
+        const msg = `[清理] 强制终止占用端口 ${port} 的进程 (PID: ${pid})`
+        pushOutput(msg)
+        if (global.broadcastOutput) global.broadcastOutput(msg)
+        try {
+          execSync(`taskkill /F /PID ${pid} /T`, { encoding: 'utf8', timeout: 5000 })
+        } catch { /* 进程可能已退出 */ }
+      }
+    } else {
+      // macOS / Linux: lsof + kill
+      const output = execSync(`lsof -ti :${port}`, { encoding: 'utf8', timeout: 5000 })
+      for (const line of output.split('\n')) {
+        const pid = line.trim()
+        if (pid && pid !== '0') pids.add(pid)
+      }
+      for (const pid of pids) {
+        const msg = `[清理] 强制终止占用端口 ${port} 的进程 (PID: ${pid})`
+        pushOutput(msg)
+        if (global.broadcastOutput) global.broadcastOutput(msg)
+        try {
+          execSync(`kill -9 ${pid}`, { encoding: 'utf8', timeout: 5000 })
+        } catch { /* 进程可能已退出 */ }
+      }
     }
-    for (const pid of pids) {
-      if (pid === '0') continue
-      const msg = `[清理] 强制终止占用端口 ${port} 的进程 (PID: ${pid})`
-      pushOutput(msg)
-      if (global.broadcastOutput) global.broadcastOutput(msg)
-      try {
-        execSync(`taskkill /F /PID ${pid} /T`, { encoding: 'utf8', timeout: 5000 })
-      } catch { /* 进程可能已退出 */ }
-    }
+
     return pids.size > 0
   } catch {
     return false

@@ -78,8 +78,9 @@ function isGatewayRunning() {
 
 /** 根据 provider 确定 base URL（直连模式） */
 function resolveBaseUrl(cfg) {
-  if (cfg.baseUrl) return cfg.baseUrl.replace(/\/$/, '')
-  return PROVIDER_BASE_URL[cfg.provider] || 'https://api.openai.com'
+  let url = cfg.baseUrl || PROVIDER_BASE_URL[cfg.provider] || 'https://api.openai.com'
+  // 去除末尾斜杠和 /v1 后缀，因为 chatDirectLLM 会自己拼 /v1/chat/completions
+  return url.replace(/\/+$/, '').replace(/\/v1$/, '')
 }
 
 /** 通过 OpenClaw Gateway 发送（支持工具调用 / Agent） */

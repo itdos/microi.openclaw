@@ -11,6 +11,7 @@ const routes = [
       { path: 'environment', name: 'environment', component: () => import('@/views/Environment.vue'), meta: { title: '环境管理' } },
       { path: 'service', name: 'service', component: () => import('@/views/Service.vue'), meta: { title: '服务管理' } },
       { path: 'config', name: 'config', component: () => import('@/views/Config.vue'), meta: { title: '配置编辑' } },
+      { path: 'plugins', name: 'plugins', component: () => import('@/views/Plugins.vue'), meta: { title: '插件管理' } },
       { path: 'logs', name: 'logs', component: () => import('@/views/Logs.vue'), meta: { title: '实时日志' } },
       { path: 'remote', name: 'remote', component: () => import('@/views/Remote.vue'), meta: { title: '远程连接' } }
     ]

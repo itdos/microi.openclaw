@@ -87,6 +87,7 @@ microi.openclaw/
 ├── server/                    # 后端 (Express + WebSocket)
 │   ├── index.js               # 服务入口 (端口 5567+)
 │   ├── utils.js               # 工具函数 (Node.js/npm 路径探测)
+│   ├── app-config.js          # 应用持久化配置（重装不丢失）
 │   └── routes/
 │       ├── chat.js            # 💬 AI 对话代理 (转发至 Gateway)
 │       ├── env.js             # 环境检测与自动安装
@@ -114,6 +115,9 @@ microi.openclaw/
 | 平台 | 下载 |
 |---|---|
 | Windows | [Microi.OpenClaw Setup 1.0.0.exe](https://gitee.com/microi-net/microi.openclaw/releases) |
+| macOS (Intel) | [Microi.OpenClaw-1.0.0.dmg (x64)](https://gitee.com/microi-net/microi.openclaw/releases) |
+| macOS (Apple Silicon) | [Microi.OpenClaw-1.0.0-arm64.dmg](https://gitee.com/microi-net/microi.openclaw/releases) |
+| Linux | [Microi.OpenClaw-1.0.0.AppImage](https://gitee.com/microi-net/microi.openclaw/releases) |
 
 安装后打开应用，进入 **环境管理**，点击 **一键安装全部依赖**，即可自动下载 Node.js 22 和 OpenClaw CLI。
 
@@ -207,6 +211,18 @@ npm run dev
 
 OpenClaw 使用 `~/.openclaw/openclaw.json` 作为全局配置文件，可通过管理界面的 **配置编辑** 页面修改。
 
+### 配置持久化
+
+应用配置（API Key、模型、Provider 等）会自动保存到独立的持久化目录，**重装 exe 不会丢失**：
+
+| 平台 | 持久化路径 |
+|---|---|
+| Windows | `%APPDATA%\microi-openclaw\config.json` |
+| macOS | `~/Library/Application Support/microi-openclaw/config.json` |
+| Linux | `~/.config/microi-openclaw/config.json` |
+
+重装后首次启动时，程序会自动从持久化配置恢复 OpenClaw 配置文件，无需重新手动配置。
+
 ### 端口
 
 | 服务 | 端口 | 说明 |
@@ -237,6 +253,12 @@ npm run build:web
 
 # 构建 Windows 安装包
 npm run build:win
+
+# 构建 macOS 安装包（Intel + Apple Silicon）
+npm run build:mac
+
+# 构建 Linux 安装包
+npm run build:linux
 ```
 
 ---
