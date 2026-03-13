@@ -110,8 +110,10 @@ router.post('/', (req, res) => {
         base.agents = base.agents || {}
         base.agents.defaults = base.agents.defaults || {}
         const modelStr = config.model || 'deepseek-chat'
-        // 保存用户输入的原始值，不自动加 provider/ 前缀
-        base.agents.defaults.model = { primary: modelStr }
+        // OpenClaw 要求 provider/model 格式，自动补全前缀
+        base.agents.defaults.model = {
+          primary: modelStr.includes('/') ? modelStr : `${provider}/${modelStr}`
+        }
       }
 
       // 合并 Gateway 配置（只取 port）
@@ -161,35 +163,35 @@ router.get('/templates', (req, res) => {
       {
         name: 'DeepSeek V3',
         provider: 'deepseek',
-        model: 'deepseek-chat',
+        model: 'deepseek/deepseek-chat',
         baseUrl: '',
         desc: '推荐 - 高性价比国产大模型'
       },
       {
         name: '通义千问 (Qwen)',
         provider: 'openai',
-        model: 'qwen-plus',
+        model: 'openai/qwen-plus',
         baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
         desc: '阿里云通义千问，需设置 DashScope API Key'
       },
       {
         name: 'OpenAI GPT-4o',
         provider: 'openai',
-        model: 'gpt-4o',
+        model: 'openai/gpt-4o',
         baseUrl: '',
         desc: 'OpenAI GPT-4o'
       },
       {
         name: 'Claude Opus',
         provider: 'anthropic',
-        model: 'claude-opus-4-6',
+        model: 'anthropic/claude-opus-4-6',
         baseUrl: '',
         desc: 'Anthropic Claude'
       },
       {
         name: 'Ollama 本地模型',
         provider: 'openai',
-        model: 'llama3.1',
+        model: 'openai/llama3.1',
         baseUrl: 'http://localhost:11434',
         desc: '本地运行，完全离线，隐私安全'
       }

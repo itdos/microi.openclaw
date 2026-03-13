@@ -78,7 +78,7 @@ function resolveBaseUrl(cfg) {
 
 /** 通过 OpenClaw Gateway 发送（支持工具调用 / Agent） */
 function chatViaGateway(gatewayPort, messages, model, gatewayToken, res) {
-  const body = JSON.stringify({ model: model || 'deepseek-chat', messages, stream: true })
+  const body = JSON.stringify({ model: model || 'deepseek/deepseek-chat', messages, stream: true })
 
   const proxyReq = http.request({
     hostname: '127.0.0.1',

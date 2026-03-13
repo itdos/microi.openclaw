@@ -36,7 +36,7 @@
           <el-option label="DeepSeek" value="deepseek" /><el-option label="Qwen (通义千问)" value="qwen" /><el-option label="Ollama 本地" value="ollama" /><el-option label="OpenAI" value="openai" /><el-option label="Anthropic" value="anthropic" /><el-option label="自定义" value="custom" />
         </el-select></div>
         <div class="cfg-row"><span class="cfg-label">API Key</span><el-input v-model="visual.apiKey" class="cfg-input" type="password" show-password placeholder="sk-..." /></div>
-        <div class="cfg-row"><span class="cfg-label">Model</span><el-input v-model="visual.model" class="cfg-input" placeholder="deepseek/deepseek-chat" /></div>
+        <div class="cfg-row"><span class="cfg-label">Model</span><el-input v-model="visual.model" class="cfg-input" placeholder="deepseek/deepseek-chat"><template #prepend v-if="visual.model && !visual.model.includes('/')">{{ visual.provider }}/</template></el-input><div class="cfg-hint" v-if="visual.model && !visual.model.includes('/')">⚠ 保存时将自动补全为 {{ visual.provider }}/{{ visual.model }}</div></div>
         <div class="cfg-row" v-if="visual.provider === 'custom'"><span class="cfg-label">Base URL</span><el-input v-model="visual.baseUrl" class="cfg-input" placeholder="https://api.example.com" /></div>
       </div>
 
@@ -169,6 +169,7 @@ onActivated(() => { loadConfig(); loadTemplates() })
 .cfg-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .cfg-label { font-size: 13px; color: #8b8fa3; min-width: 100px; }
 .cfg-input { max-width: 400px; }
+.cfg-hint { font-size: 11px; color: #f59e0b; margin-top: 4px; }
 :deep(.cfg-input .el-input__wrapper), :deep(.cfg-input .el-textarea__inner) { background: rgba(255,255,255,0.04) !important; border: 1px solid rgba(255,255,255,0.08) !important; box-shadow: none !important; border-radius: 8px !important; color: #d0d4e0 !important; }
 
 .template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
