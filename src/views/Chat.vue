@@ -8,7 +8,8 @@
           <div class="header-title">OpenClaw AI</div>
           <div class="header-status">
             <span :class="['status-dot', gatewayOnline ? 'online' : 'offline']"></span>
-            <span>{{ gatewayOnline ? `Gateway 运行中 · ${modelName}` : 'Gateway 未启动' }}</span>
+            <span>{{ gatewayOnline ? `Agent 模式 · ${modelName}` : `直连模式 · ${modelName || '未配置'}` }}</span>
+            <span class="mode-badge" :class="gatewayOnline ? 'agent' : 'direct'">{{ gatewayOnline ? '🛠️ 可执行工具' : '💬 纯对话' }}</span>
           </div>
         </div>
       </div>
@@ -28,7 +29,8 @@
       <div v-if="!messages.length" class="welcome">
         <div class="welcome-logo">🦞</div>
         <h2 class="welcome-title">你好，我是 OpenClaw AI</h2>
-        <p class="welcome-desc">由 {{ modelName || 'AI 大模型' }} 驱动，输入任何问题开始对话</p>
+        <p class="welcome-desc" v-if="gatewayOnline">Agent 模式 · 由 {{ modelName || 'AI 大模型' }} 驱动，可执行命令、读写文件、搜索网络</p>
+        <p class="welcome-desc" v-else>直连模式 · 由 {{ modelName || 'AI 大模型' }} 驱动（启动 Gateway 可解锁工具调用能力）</p>
         <div class="quick-prompts">
           <div class="prompt-chip" v-for="p in quickPrompts" :key="p" @click="sendQuick(p)">{{ p }}</div>
         </div>
@@ -65,7 +67,7 @@
           ref="inputRef"
           v-model="inputText"
           class="chat-input"
-          :placeholder="gatewayOnline ? '输入消息... (Enter 发送, Shift+Enter 换行)' : '请先启动 Gateway 服务...'"
+          :placeholder="gatewayOnline ? '输入消息，AI 可执行命令和读写文件... (Enter 发送)' : '输入消息... (启动 Gateway 可解锁工具能力)'"
           :disabled="loading"
           @keydown="handleKeydown"
           rows="1"
@@ -75,7 +77,7 @@
         </button>
       </div>
       <div class="input-hint">
-        <span>{{ modelName || '未配置模型' }}</span>
+        <span>{{ gatewayOnline ? '🛠️ Agent 模式' : '💬 直连模式' }} · {{ modelName || '未配置模型' }}</span>
         <span v-if="networkInfo.lanIp"> · {{ networkInfo.lanIp }}:{{ networkInfo.port }}</span>
       </div>
     </div>
@@ -98,10 +100,10 @@ const inputRef = ref(null)
 let pollTimer = null
 
 const quickPrompts = [
-  '你好，介绍一下你自己',
-  '用 JavaScript 写一个快速排序',
-  '解释一下什么是 RESTful API',
-  '帮我写一封工作邮件模板'
+  '帮我查看 D 盘还剩多少空间',
+  '列出当前用户桌面上的文件',
+  '帮我查看本机的 IP 地址',
+  '用 JavaScript 写一个快速排序'
 ]
 
 // 简单 Markdown 渲染
@@ -270,6 +272,9 @@ onUnmounted(() => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null 
 .status-dot { width: 6px; height: 6px; border-radius: 50%; }
 .status-dot.online { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,0.6); }
 .status-dot.offline { background: #ef4444; }
+.mode-badge { margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; }
+.mode-badge.agent { background: rgba(34,197,94,0.15); color: #22c55e; }
+.mode-badge.direct { background: rgba(234,179,8,0.15); color: #eab308; }
 .header-actions { display: flex; gap: 6px; }
 .header-btn { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; transition: all 0.2s; }
 .header-btn:hover { background: rgba(255,255,255,0.06); }

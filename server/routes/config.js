@@ -92,6 +92,14 @@ router.post('/', (req, res) => {
         base.gateway = { ...base.gateway, ...config.gateway }
       }
 
+      // 自动启用 Gateway HTTP Chat Completions 端点（AI 对话依赖此端点）
+      base.gateway = base.gateway || {}
+      base.gateway.http = base.gateway.http || {}
+      base.gateway.http.endpoints = base.gateway.http.endpoints || {}
+      if (!base.gateway.http.endpoints.chatCompletions) {
+        base.gateway.http.endpoints.chatCompletions = { enabled: true }
+      }
+
       content = JSON.stringify(base, null, 2)
     }
 
