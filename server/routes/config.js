@@ -110,9 +110,8 @@ router.post('/', (req, res) => {
         base.agents = base.agents || {}
         base.agents.defaults = base.agents.defaults || {}
         const modelStr = config.model || 'deepseek-chat'
-        base.agents.defaults.model = {
-          primary: modelStr.includes('/') ? modelStr : `${provider}/${modelStr}`
-        }
+        // 保存用户输入的原始值，不自动加 provider/ 前缀
+        base.agents.defaults.model = { primary: modelStr }
       }
 
       // 合并 Gateway 配置（只取 port）

@@ -77,7 +77,7 @@ function resolveBaseUrl(cfg) {
 }
 
 /** 通过 OpenClaw Gateway 发送（支持工具调用 / Agent） */
-function chatViaGateway(gatewayPort, messages, model, apiKey, res) {
+function chatViaGateway(gatewayPort, messages, model, gatewayToken, res) {
   const body = JSON.stringify({ model: model || 'deepseek-chat', messages, stream: true })
 
   const proxyReq = http.request({
@@ -87,7 +87,7 @@ function chatViaGateway(gatewayPort, messages, model, apiKey, res) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`,
+      'Authorization': `Bearer ${gatewayToken}`,
       'Content-Length': Buffer.byteLength(body)
     }
   }, (proxyRes) => {
@@ -222,7 +222,8 @@ router.post('/', async (req, res) => {
     if (isGatewayRunning()) {
       // Gateway 运行中 → Agent 模式（支持工具调用：执行命令、读写文件等）
       const gatewayPort = getGatewayPort(config)
-      chatViaGateway(gatewayPort, messages, cfg.fullModel || cfg.model, cfg.apiKey, res)
+      const gatewayToken = config?.gateway?.auth?.token || ''
+      chatViaGateway(gatewayPort, messages, cfg.fullModel || cfg.model, gatewayToken, res)
     } else {
       // Gateway 未运行 → 直连 LLM（纯对话，无工具能力）
       chatDirectLLM(cfg, messages, res)

@@ -32,7 +32,7 @@
 
 ## 📸 界面预览
 
-<img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_061555_976.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/itdos/img/20260313/1.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_061825_143.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_063222_139.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_063240_179.png" style="margin: 5px;" /> 
