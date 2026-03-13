@@ -134,6 +134,17 @@ npm install
 npm run dev
 ```
 
+> **Windows 开发者注意（使用 nvm4w 时）**
+> 
+> 如果你使用 [nvm for Windows](https://github.com/coreybutler/nvm-windows) 管理 Node.js 版本，首次切换版本后 PowerShell 可能报错：
+> ```
+> 无法加载文件 npm.ps1，因为在此系统上禁止运行脚本
+> ```
+> 执行以下命令解决（只需一次）：
+> ```powershell
+> Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+> ```
+
 ### 首次使用
 
 1. 打开管理界面，进入 **环境管理** 页面
@@ -295,11 +306,12 @@ CDN 默认地址为 `https://static.itdos.com/openclaw`，可在插件管理页�
 
 ```
 https://your-cdn.com/openclaw/
-├── plugins/
-│   ├── @icesword760/openclaw-wechat/latest.tgz
-│   ├── @openclaw/voice-call/latest.tgz
-│   ├── @openclaw/msteams/latest.tgz
-│   └── ...
+├── openclaw/latest.tgz                                ← OpenClaw CLI 主程序
+└── plugins/
+    ├── @icesword760/openclaw-wechat/latest.tgz
+    ├── @openclaw/voice-call/latest.tgz
+    ├── @openclaw/msteams/latest.tgz
+    └── ...
 ```
 
 ### 推荐插件

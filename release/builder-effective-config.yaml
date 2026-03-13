@@ -9,7 +9,6 @@ files:
       - electron/**/*
       - server/**/*
       - scripts/**/*
-      - node_modules/openclaw/**
       - package.json
 extraResources:
   - from: dist

@@ -17,6 +17,8 @@ const USER_DATA_DIR = process.env.USER_DATA_DIR || path.resolve(__dirname, '..')
 // 内置工具路径
 const BUNDLED_NODE_DIR = path.join(USER_DATA_DIR, 'nodejs')
 const BUNDLED_GIT_DIR = path.join(USER_DATA_DIR, 'git')
+// CDN/npm 下载后安装的 OpenClaw CLI 目录（不再内置于 exe）
+const BUNDLED_OPENCLAW_DIR = path.join(USER_DATA_DIR, 'openclaw')
 
 function getUserDataDir() { return USER_DATA_DIR }
 function getOpenClawHome() { return OPENCLAW_HOME }
@@ -114,34 +116,43 @@ async function checkNodeVersion(nodePath) {
   } catch { return { version: '', major: 0, ok: false } }
 }
 
-/** 获取内置 (bundled) OpenClaw CLI 入口脚本路径 */
-function getBundledOpenClawCliPath() {
+/** 从某个 node_modules/openclaw 目录中找到 bin 入口 */
+function _findCliInPkgDir(pkgDir) {
   try {
-    let pkgPath = require.resolve('openclaw/package.json')
-    // Electron asar 解包路径
-    if (pkgPath.includes('app.asar') && !pkgPath.includes('app.asar.unpacked')) {
-      pkgPath = pkgPath.replace('app.asar', 'app.asar.unpacked')
-    }
+    const pkgPath = path.join(pkgDir, 'package.json')
+    if (!fs.existsSync(pkgPath)) return null
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'))
     const binEntry = typeof pkg.bin === 'string' ? pkg.bin : (pkg.bin?.openclaw || Object.values(pkg.bin || {})[0])
     if (binEntry) {
-      const cliPath = path.resolve(path.dirname(pkgPath), binEntry)
+      const cliPath = path.resolve(pkgDir, binEntry)
       if (fs.existsSync(cliPath)) return cliPath
     }
+  } catch { /* ignore */ }
+  return null
+}
+
+/** 获取内置 (bundled) OpenClaw CLI 入口脚本路径 */
+function getBundledOpenClawCliPath() {
+  // 0. 优先检查 CDN/npm 下载到 BUNDLED_OPENCLAW_DIR 的版本
+  const downloadedPkgDir = path.join(BUNDLED_OPENCLAW_DIR, 'node_modules', 'openclaw')
+  const downloaded = _findCliInPkgDir(downloadedPkgDir)
+  if (downloaded) return downloaded
+
+  // 1. require.resolve（开发环境 / 老版本打包残留）
+  try {
+    let pkgPath = require.resolve('openclaw/package.json')
+    if (pkgPath.includes('app.asar') && !pkgPath.includes('app.asar.unpacked')) {
+      pkgPath = pkgPath.replace('app.asar', 'app.asar.unpacked')
+    }
+    const cli = _findCliInPkgDir(path.dirname(pkgPath))
+    if (cli) return cli
   } catch { /* openclaw not bundled */ }
 
-  // 兼容打包后无法通过 require.resolve 命中的场景
+  // 2. 兼容打包后 appRoot/node_modules/openclaw
   try {
     const appRoot = process.env.APP_ROOT || process.resourcesPath || path.resolve(__dirname, '..')
-    const pkgPath2 = path.join(appRoot, 'node_modules', 'openclaw', 'package.json')
-    if (fs.existsSync(pkgPath2)) {
-      const pkg2 = JSON.parse(fs.readFileSync(pkgPath2, 'utf-8'))
-      const binEntry2 = typeof pkg2.bin === 'string' ? pkg2.bin : (pkg2.bin?.openclaw || Object.values(pkg2.bin || {})[0])
-      if (binEntry2) {
-        const cliPath2 = path.resolve(path.dirname(pkgPath2), binEntry2)
-        if (fs.existsSync(cliPath2)) return cliPath2
-      }
-    }
+    const cli2 = _findCliInPkgDir(path.join(appRoot, 'node_modules', 'openclaw'))
+    if (cli2) return cli2
   } catch { /* ignore */ }
 
   return null
@@ -275,5 +286,6 @@ module.exports = {
   USER_DATA_DIR,
   OPENCLAW_HOME,
   BUNDLED_NODE_DIR,
-  BUNDLED_GIT_DIR
+  BUNDLED_GIT_DIR,
+  BUNDLED_OPENCLAW_DIR
 }

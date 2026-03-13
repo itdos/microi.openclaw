@@ -23,7 +23,6 @@
     "cors": "^2.8.5",
     "express": "^4.18.2",
     "node-machine-id": "^1.1.12",
-    "openclaw": "^2026.3.11",
     "systeminformation": "^5.21.22",
     "tree-kill": "^1.2.2",
     "ws": "^8.16.0",
@@ -42,7 +41,8 @@
     "vue-router": "^4.2.5",
     "wait-on": "^8.0.2",
     "xterm": "^5.3.0",
-    "xterm-addon-fit": "^0.8.0"
+    "xterm-addon-fit": "^0.8.0",
+    "openclaw": "^2026.3.11"
   },
   "build": {
     "appId": "net.microi.openclaw",
@@ -55,7 +55,6 @@
       "electron/**/*",
       "server/**/*",
       "scripts/**/*",
-      "node_modules/openclaw/**",
       "package.json"
     ],
     "extraResources": [

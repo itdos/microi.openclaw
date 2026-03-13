@@ -11,8 +11,9 @@ const {
   execAsync, getNodePath, getNpmPath, getGitPath,
   checkNodeVersion, checkOpenClawInstalled, getVersion, getBundledOpenClawCliPath,
   downloadFile, extractZip,
-  USER_DATA_DIR, BUNDLED_NODE_DIR, BUNDLED_GIT_DIR
+  USER_DATA_DIR, BUNDLED_NODE_DIR, BUNDLED_GIT_DIR, BUNDLED_OPENCLAW_DIR
 } = require('../utils')
+const { readAppConfig } = require('../app-config')
 
 // ─── 下载地址 ───
 const NODE_VER = '22.14.0'
@@ -141,6 +142,11 @@ router.post('/install', async (req, res) => {
 
       // ────────── OpenClaw CLI ──────────
       case 'openclaw': {
+      // OpenClaw CDN URL
+        const dlCfg = readAppConfig().download || {}
+        const cdnBase = (dlCfg.cdnBaseUrl || 'https://static.itdos.com/openclaw').replace(/\/+$/, '')
+        const OC_CDN_URL = `${cdnBase}/openclaw/latest.tgz`
+
         // 优先走内置 CLI（离线可用，无需翻墙）
         const bundledCli = getBundledOpenClawCliPath()
         if (bundledCli) {
@@ -155,6 +161,30 @@ router.post('/install', async (req, res) => {
         const npmPath = await getNpmPath()
         if (!npmPath) {
           return res.json({ success: false, message: '请先安装 Node.js（npm 随 Node.js 一起安装）' })
+        }
+
+        // 尝试 CDN 安装
+        if (dlCfg.source === 'cdn') {
+          try {
+            broadcast(`[INFO] 正在从 CDN 下载 OpenClaw...`)
+            broadcast(`[INFO] ${OC_CDN_URL}`)
+            const tgzPath = path.join(USER_DATA_DIR, 'openclaw-latest.tgz')
+            await downloadFile(OC_CDN_URL, tgzPath, (pct) => {
+              broadcast(`[INFO] 下载 OpenClaw: ${pct}%`)
+            })
+            broadcast('[INFO] 正在安装 OpenClaw（npm install --prefix）...')
+            fs.mkdirSync(BUNDLED_OPENCLAW_DIR, { recursive: true })
+            const installEnv = { ...process.env, PATH: `${path.dirname(npmPath)}${path.delimiter}${process.env.PATH}` }
+            const { stdout: installOut } = await execAsync(
+              `"${npmPath}" install --prefix "${BUNDLED_OPENCLAW_DIR}" "${tgzPath}"`,
+              { timeout: 180000, env: installEnv }
+            )
+            try { fs.unlinkSync(tgzPath) } catch {}
+            output = installOut || 'OpenClaw 安装完成（CDN）'
+            break
+          } catch (cdnErr) {
+            broadcast(`[WARN] CDN 安装失败: ${cdnErr.message}，回退到 npm 安装...`)
+          }
         }
 
         // 修复 git SSH 问题：部分依赖使用 ssh://git@github.com，无 SSH Key 时会失败

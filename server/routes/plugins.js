@@ -56,8 +56,14 @@ async function runOpenClawCmd(args, timeout = 30000) {
       // 去除 ANSI 转义码
       stdout = stripAnsi(stdout)
       stderr = stripAnsi(stderr)
-      if (code === 0) resolve(stdout)
-      else reject(new Error(stderr || stdout || `退出码 ${code}`))
+      if (code === 0) return resolve(stdout)
+      // plugins install 可能退出码非0但实际安装成功（只是有 warnings）
+      // 仅当 stderr 包含真正致命错误时才 reject
+      const combined = stderr + stdout
+      if (args[0] === 'plugins' && args[1] === 'install' && !combined.includes('Cannot find module') && !combined.includes('ENOENT')) {
+        return resolve(combined)
+      }
+      reject(new Error(stderr || stdout || `退出码 ${code}`))
     })
     proc.on('error', reject)
     setTimeout(() => { try { proc.kill() } catch {} reject(new Error('执行超时')) }, timeout)
@@ -114,9 +120,19 @@ function getDownloadConfig() {
  * CDN 目录结构：{cdnBaseUrl}/plugins/{encodedName}/latest.tgz
  * 例如：https://static.itdos.com/openclaw/plugins/@icesword760/openclaw-wechat/latest.tgz
  */
+/** 清理 extensions 下残留的 stage 目录 */
+function cleanStaleStages() {
+  const extDir = path.join(OPENCLAW_HOME, 'extensions')
+  if (!fs.existsSync(extDir)) return
+  for (const name of fs.readdirSync(extDir)) {
+    if (name.startsWith('.openclaw-install-stage-')) {
+      try { fs.rmSync(path.join(extDir, name), { recursive: true, force: true }) } catch { /* ignore */ }
+    }
+  }
+}
+
 async function installFromCdn(name) {
   const { cdnBaseUrl } = getDownloadConfig()
-  // 将 @scope/pkg 转换为 URL 路径: @scope/pkg → @scope/pkg
   const urlPath = name.replace(/^@/, '@')
   const tgzUrl = `${cdnBaseUrl}/plugins/${urlPath}/latest.tgz`
 
@@ -131,11 +147,33 @@ async function installFromCdn(name) {
   await downloadFile(tgzUrl, tgzFile)
   if (global.broadcastOutput) global.broadcastOutput(`[插件] 下载完成，正在安装...`)
 
+  // 安装前: 清理残留 stage 目录，避免 "plugin already exists" / duplicate 错误
+  cleanStaleStages()
+
   // 用 openclaw plugins install <local-tgz-path> 安装本地包
-  const output = await runOpenClawCmd(['plugins', 'install', tgzFile], 120000)
-  // 清理临时文件
-  try { fs.unlinkSync(tgzFile) } catch { /* ignore */ }
-  return output
+  try {
+    const output = await runOpenClawCmd(['plugins', 'install', tgzFile], 120000)
+    try { fs.unlinkSync(tgzFile) } catch {}
+    return output
+  } catch (installErr) {
+    // 如果报 "plugin already exists"，删除旧目录后重试一次
+    if (installErr.message && installErr.message.includes('plugin already exists')) {
+      const extDir = path.join(OPENCLAW_HOME, 'extensions')
+      // 从包名推断插件目录名（@icesword760/openclaw-wechat → 去掉 scope 和 openclaw- 前缀）
+      const shortName = name.split('/').pop().replace(/^openclaw-/, '')
+      const oldDir = path.join(extDir, shortName)
+      if (fs.existsSync(oldDir)) {
+        if (global.broadcastOutput) global.broadcastOutput(`[插件] 删除旧版本 ${shortName}，重新安装...`)
+        fs.rmSync(oldDir, { recursive: true, force: true })
+      }
+      cleanStaleStages()
+      const output = await runOpenClawCmd(['plugins', 'install', tgzFile], 120000)
+      try { fs.unlinkSync(tgzFile) } catch {}
+      return output
+    }
+    try { fs.unlinkSync(tgzFile) } catch {}
+    throw installErr
+  }
 }
 
 // GET /api/plugins/source - 获取当前下载源配置
@@ -159,19 +197,34 @@ router.post('/source', (req, res) => {
   res.json({ success: true, message: `已切换到 ${source === 'cdn' ? 'CDN 加速源' : 'npm 官方源'}` })
 })
 
-// GET /api/plugins - 列出已安装插件
+// GET /api/plugins - 列出已安装插件（直接扫描文件系统，避免 CLI 输出解析不稳定）
 router.get('/', async (req, res) => {
   try {
-    const output = await runOpenClawCmd(['plugins', 'list'])
-    // 解析输出（每行一个插件，格式类似 "name@version - description"）
+    const extDir = path.join(OPENCLAW_HOME, 'extensions')
     const plugins = []
-    for (const line of output.split('\n')) {
-      const trimmed = line.trim()
-      if (!trimmed || trimmed.startsWith('─') || trimmed.startsWith('Installed') || trimmed.startsWith('No ')) continue
-      // 尝试匹配 "name@version" 或 "name"
-      const m = trimmed.match(/^([^\s@]+)(?:@([^\s]+))?\s*(?:[-–]\s*(.*))?/)
-      if (m) {
-        plugins.push({ name: m[1], version: m[2] || '', description: m[3] || '' })
+    if (fs.existsSync(extDir)) {
+      for (const name of fs.readdirSync(extDir)) {
+        // 跳过隐藏目录（如 .openclaw-install-stage-*）
+        if (name.startsWith('.')) continue
+        const pluginDir = path.join(extDir, name)
+        if (!fs.statSync(pluginDir).isDirectory()) continue
+        const pkgPath = path.join(pluginDir, 'package.json')
+        const manifestPath = path.join(pluginDir, 'openclaw.plugin.json')
+        let version = '', description = ''
+        if (fs.existsSync(pkgPath)) {
+          try {
+            const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'))
+            version = pkg.version || ''
+            description = pkg.description || ''
+          } catch { /* ignore */ }
+        }
+        if (!description && fs.existsSync(manifestPath)) {
+          try {
+            const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'))
+            description = manifest.description || manifest.id || ''
+          } catch { /* ignore */ }
+        }
+        plugins.push({ name, version, description })
       }
     }
     res.json({ success: true, plugins })
@@ -200,6 +253,9 @@ router.post('/install', async (req, res) => {
 
   try {
     if (global.broadcastOutput) global.broadcastOutput(`[插件] 正在安装 ${name}（${source === 'cdn' ? 'CDN 加速' : 'npm 源'}）...`)
+
+    // 安装前清理残留 stage 目录
+    cleanStaleStages()
 
     let output
     if (source === 'cdn') {
