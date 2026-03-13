@@ -18,10 +18,11 @@ const CONFIG_FILE = path.join(OPENCLAW_HOME, 'openclaw.json')
 const PROVIDER_REGISTRY = {
   deepseek: {
     baseUrl: 'https://api.deepseek.com/v1',
+    api: 'openai-completions',
     envKey: 'DEEPSEEK_API_KEY',
     defaultModels: [
-      { id: 'deepseek-chat', name: 'DeepSeek Chat', input: ['text'], contextWindow: 65536 },
-      { id: 'deepseek-reasoner', name: 'DeepSeek R1', reasoning: true, input: ['text'], contextWindow: 65536 }
+      { id: 'deepseek-chat', name: 'DeepSeek Chat', api: 'openai-completions', input: ['text'], contextWindow: 65536 },
+      { id: 'deepseek-reasoner', name: 'DeepSeek R1', api: 'openai-completions', reasoning: true, input: ['text'], contextWindow: 65536 }
     ]
   },
   openai: {
@@ -42,17 +43,19 @@ const PROVIDER_REGISTRY = {
   },
   qwen: {
     baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    api: 'openai-completions',
     envKey: 'QWEN_PORTAL_API_KEY',
     defaultModels: [
-      { id: 'qwen-plus', name: 'Qwen Plus', input: ['text'], contextWindow: 131072 },
-      { id: 'qwen-max', name: 'Qwen Max', input: ['text'], contextWindow: 131072 }
+      { id: 'qwen-plus', name: 'Qwen Plus', api: 'openai-completions', input: ['text'], contextWindow: 131072 },
+      { id: 'qwen-max', name: 'Qwen Max', api: 'openai-completions', input: ['text'], contextWindow: 131072 }
     ]
   },
   ollama: {
     baseUrl: 'http://localhost:11434/v1',
+    api: 'openai-completions',
     envKey: '',
     defaultModels: [
-      { id: 'llama3.1', name: 'Llama 3.1', input: ['text'], contextWindow: 8192 }
+      { id: 'llama3.1', name: 'Llama 3.1', api: 'openai-completions', input: ['text'], contextWindow: 8192 }
     ]
   }
 }
@@ -63,6 +66,7 @@ const DEEPSEEK_TEMPLATE = {
     providers: {
       deepseek: {
         baseUrl: 'https://api.deepseek.com/v1',
+        api: 'openai-completions',
         apiKey: '',
         models: PROVIDER_REGISTRY.deepseek.defaultModels
       }
@@ -142,11 +146,18 @@ router.post('/', (req, res) => {
           }
         }
 
-        base.models.providers[provider] = {
+        const providerEntry = {
           baseUrl,
           apiKey: config.apiKey || existingProvider.apiKey || '',
           models: modelsToRegister
         }
+        // 非 OpenAI/Anthropic 原生 provider 需要显式指定 api 类型，
+        // 否则 OpenClaw 默认使用 openai-responses（Responses API），
+        // 而 DeepSeek/Qwen/Ollama 等只支持 openai-completions（Chat Completions API）
+        if (registry.api) {
+          providerEntry.api = registry.api
+        }
+        base.models.providers[provider] = providerEntry
 
         // ── agents.defaults.model: 设置默认模型 ──
         base.agents = base.agents || {}
