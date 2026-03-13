@@ -19,3 +19,14 @@ remote.config.json
 .DS_Store
 Thumbs.db
 package-lock.json
+
+# 发布安装包（体积超大，不纳入版本控制）
+release/*.exe
+release/*.dmg
+release/*.AppImage
+release/*.deb
+release/*.rpm
+release/*.zip
+release/*.tar.gz
+release/*.msi
+release/*.pkg
