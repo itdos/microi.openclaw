@@ -4,9 +4,10 @@
  */
 const express = require('express')
 const router = express.Router()
-const { spawn } = require('child_process')
+const { spawn, execSync } = require('child_process')
 const kill = require('tree-kill')
 const path = require('path')
+const net = require('net')
 const { getNodePath, getNpxPath, checkNodeVersion, BUNDLED_NODE_DIR, getBundledOpenClawCliPath } = require('../utils')
 
 let openclawProcess = null
@@ -32,6 +33,128 @@ function getProcessInfo() {
 }
 
 global.getOpenClawProcess = getProcessInfo
+
+/**
+ * 检查端口是否被占用
+ */
+function isPortInUse(port) {
+  return new Promise((resolve) => {
+    const server = net.createServer()
+    server.once('error', (err) => {
+      resolve(err.code === 'EADDRINUSE')
+    })
+    server.once('listening', () => {
+      server.close(() => resolve(false))
+    })
+    server.listen(port, '127.0.0.1')
+  })
+}
+
+/**
+ * 强制杀死占用指定端口的进程（Windows: netstat + taskkill）
+ */
+function killProcessOnPort(port) {
+  try {
+    // 用 netstat 找占用端口的 PID
+    const output = execSync(`netstat -ano | findstr ":${port} "`, { encoding: 'utf8', timeout: 5000 })
+    const pids = new Set()
+    for (const line of output.split('\n')) {
+      const m = line.trim().match(/LISTENING\s+(\d+)/)
+      if (m) pids.add(m[1])
+    }
+    for (const pid of pids) {
+      if (pid === '0') continue
+      const msg = `[清理] 强制终止占用端口 ${port} 的进程 (PID: ${pid})`
+      pushOutput(msg)
+      if (global.broadcastOutput) global.broadcastOutput(msg)
+      try {
+        execSync(`taskkill /F /PID ${pid} /T`, { encoding: 'utf8', timeout: 5000 })
+      } catch { /* 进程可能已退出 */ }
+    }
+    return pids.size > 0
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 清理残留的 Gateway 进程（应用重启后旧进程可能仍在后台运行）
+ * 1. 先尝试 openclaw gateway stop（正常清理锁文件）
+ * 2. 如果端口仍被占用，直接按端口杀进程
+ */
+function cleanupStaleGateway(bundledCli, npxPath, nodePath) {
+  return new Promise(async (resolve) => {
+    const GATEWAY_PORT = 18789
+
+    // 先检查端口是否被占用
+    const portBusy = await isPortInUse(GATEWAY_PORT)
+    if (!portBusy) {
+      return resolve() // 端口空闲，无需清理
+    }
+
+    const stopMsg = '[系统] 检测到端口 18789 被占用，正在清理残留 Gateway 进程...'
+    pushOutput(stopMsg)
+    if (global.broadcastOutput) global.broadcastOutput(stopMsg)
+
+    // 第一步：尝试 openclaw gateway stop
+    const envPath = BUNDLED_NODE_DIR
+      ? `${BUNDLED_NODE_DIR}${path.delimiter}${process.env.PATH}`
+      : process.env.PATH
+    const nodePath2 = nodePath || 'node'
+
+    await new Promise((res) => {
+      let stopProc
+      if (bundledCli) {
+        stopProc = spawn(nodePath2, [bundledCli, 'gateway', 'stop'], {
+          stdio: ['ignore', 'pipe', 'pipe'],
+          env: { ...process.env, PATH: envPath },
+          shell: false
+        })
+      } else if (npxPath) {
+        stopProc = spawn(npxPath, ['--no-install', 'openclaw', 'gateway', 'stop'], {
+          stdio: ['ignore', 'pipe', 'pipe'],
+          env: { ...process.env, PATH: envPath },
+          shell: true
+        })
+      } else {
+        return res()
+      }
+
+      stopProc.stdout.on('data', (data) => {
+        data.toString().split('\n').filter(l => l.trim()).forEach(l => {
+          pushOutput(`[清理] ${l}`)
+          if (global.broadcastOutput) global.broadcastOutput(`[清理] ${l}`)
+        })
+      })
+      stopProc.stderr.on('data', (data) => {
+        data.toString().split('\n').filter(l => l.trim()).forEach(l => {
+          pushOutput(`[清理] ${l}`)
+          if (global.broadcastOutput) global.broadcastOutput(`[清理] ${l}`)
+        })
+      })
+
+      stopProc.on('close', () => setTimeout(res, 1000))
+      stopProc.on('error', () => res())
+      setTimeout(() => { try { stopProc.kill() } catch {} res() }, 6000)
+    })
+
+    // 第二步：如果端口仍被占用，强制按端口杀进程
+    const stillBusy = await isPortInUse(GATEWAY_PORT)
+    if (stillBusy) {
+      const msg = '[清理] openclaw gateway stop 未能释放端口，尝试强制终止...'
+      pushOutput(msg)
+      if (global.broadcastOutput) global.broadcastOutput(msg)
+      killProcessOnPort(GATEWAY_PORT)
+      // 等待端口释放
+      await new Promise(r => setTimeout(r, 2000))
+    }
+
+    const doneMsg = '[系统] 残留进程清理完成'
+    pushOutput(doneMsg)
+    if (global.broadcastOutput) global.broadcastOutput(doneMsg)
+    resolve()
+  })
+}
 
 async function startService() {
   if (openclawProcess && !openclawProcess.killed) {
@@ -59,6 +182,9 @@ async function startService() {
   // 清空上次退出记录
   lastExitInfo = null
   outputBuffer.length = 0
+
+  // ── 先清理残留的 Gateway 进程（应用重启后旧进程可能仍在运行）──
+  await cleanupStaleGateway(bundledCli, npxPath, nodePath)
 
   return new Promise((resolve) => {
     // 构建 PATH 以确保内置 Node.js 优先
@@ -165,19 +291,28 @@ async function startService() {
 }
 
 function stopService() {
-  return new Promise((resolve) => {
-    if (!openclawProcess || openclawProcess.killed) {
-      return resolve({ success: true, message: '服务未在运行' })
-    }
-    const pid = openclawProcess.pid
-    kill(pid, (err) => {
-      if (err) {
-        try { kill(pid, 'SIGKILL') } catch { /* ignore */ }
-      }
+  return new Promise(async (resolve) => {
+    // 先用 tree-kill 终止我们管理的进程
+    if (openclawProcess && !openclawProcess.killed) {
+      const pid = openclawProcess.pid
+      kill(pid, (err) => {
+        if (err) {
+          try { kill(pid, 'SIGKILL') } catch { /* ignore */ }
+        }
+      })
       openclawProcess = null
       processStartTime = null
-      resolve({ success: true, message: 'OpenClaw Gateway 已停止' })
-    })
+    }
+
+    // 再用 openclaw gateway stop 清理锁文件和残留进程
+    try {
+      const nodePath = await getNodePath()
+      const bundledCli = getBundledOpenClawCliPath()
+      const npxPath = bundledCli ? null : await getNpxPath()
+      await cleanupStaleGateway(bundledCli, npxPath, nodePath)
+    } catch { /* ignore */ }
+
+    resolve({ success: true, message: 'OpenClaw Gateway 已停止' })
   })
 }
 
