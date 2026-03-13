@@ -10,32 +10,67 @@ const { OPENCLAW_HOME } = require('../utils')
 
 const CONFIG_FILE = path.join(OPENCLAW_HOME, 'openclaw.json')
 
-// provider → 环境变量名映射（OpenClaw 通过 env.vars 读取密钥）
-const PROVIDER_ENV_KEY = {
-  deepseek: 'DEEPSEEK_API_KEY',
-  openai: 'OPENAI_API_KEY',
-  anthropic: 'ANTHROPIC_API_KEY',
-  qwen: 'QWEN_PORTAL_API_KEY',
-  ollama: '',
-  custom: 'OPENAI_API_KEY'
+/**
+ * Provider 配置注册表
+ * OpenClaw 需要在 models.providers 中注册自定义 provider（baseUrl + apiKey + models），
+ * 否则 Gateway 无法识别模型（报 Unknown model 错误）。
+ */
+const PROVIDER_REGISTRY = {
+  deepseek: {
+    baseUrl: 'https://api.deepseek.com/v1',
+    envKey: 'DEEPSEEK_API_KEY',
+    defaultModels: [
+      { id: 'deepseek-chat', name: 'DeepSeek Chat', input: ['text'], contextWindow: 65536 },
+      { id: 'deepseek-reasoner', name: 'DeepSeek R1', reasoning: true, input: ['text'], contextWindow: 65536 }
+    ]
+  },
+  openai: {
+    baseUrl: 'https://api.openai.com/v1',
+    envKey: 'OPENAI_API_KEY',
+    defaultModels: [
+      { id: 'gpt-4o', name: 'GPT-4o', input: ['text', 'image'], contextWindow: 128000 },
+      { id: 'gpt-4o-mini', name: 'GPT-4o Mini', input: ['text', 'image'], contextWindow: 128000 }
+    ]
+  },
+  anthropic: {
+    baseUrl: 'https://api.anthropic.com/v1',
+    envKey: 'ANTHROPIC_API_KEY',
+    defaultModels: [
+      { id: 'claude-opus-4-6', name: 'Claude Opus', input: ['text', 'image'], contextWindow: 200000 },
+      { id: 'claude-sonnet-4-6', name: 'Claude Sonnet', input: ['text', 'image'], contextWindow: 200000 }
+    ]
+  },
+  qwen: {
+    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    envKey: 'QWEN_PORTAL_API_KEY',
+    defaultModels: [
+      { id: 'qwen-plus', name: 'Qwen Plus', input: ['text'], contextWindow: 131072 },
+      { id: 'qwen-max', name: 'Qwen Max', input: ['text'], contextWindow: 131072 }
+    ]
+  },
+  ollama: {
+    baseUrl: 'http://localhost:11434/v1',
+    envKey: '',
+    defaultModels: [
+      { id: 'llama3.1', name: 'Llama 3.1', input: ['text'], contextWindow: 8192 }
+    ]
+  }
 }
 
 // 默认 DeepSeek 配置模板
 const DEEPSEEK_TEMPLATE = {
-  auth: {
-    profiles: {
-      'deepseek:default': {
-        provider: 'deepseek',
-        mode: 'api_key'
+  models: {
+    providers: {
+      deepseek: {
+        baseUrl: 'https://api.deepseek.com/v1',
+        apiKey: '',
+        models: PROVIDER_REGISTRY.deepseek.defaultModels
       }
     }
   },
-  env: { vars: { DEEPSEEK_API_KEY: '' } },
   agents: {
     defaults: {
-      model: {
-        primary: 'deepseek/deepseek-chat'
-      }
+      model: { primary: 'deepseek/deepseek-chat' }
     }
   },
   gateway: {
@@ -81,36 +116,41 @@ router.post('/', (req, res) => {
       // 合并模型配置
       if (config.provider || config.apiKey || config.model) {
         const provider = config.provider || 'deepseek'
-        const profileKey = `${provider}:default`
+        const registry = PROVIDER_REGISTRY[provider] || PROVIDER_REGISTRY.deepseek
+        const baseUrl = config.baseUrl || registry.baseUrl
 
-        // auth.profiles 只存元数据（不存 apiKey，OpenClaw 不允许）
-        base.auth = base.auth || {}
-        base.auth.profiles = base.auth.profiles || {}
-        base.auth.profiles[profileKey] = { provider, mode: 'api_key' }
+        // ── models.providers: 注册自定义 provider（OpenClaw 核心需求）──
+        base.models = base.models || {}
+        base.models.providers = base.models.providers || {}
 
-        // API Key 存到 env.vars（OpenClaw 从环境变量读取密钥）
-        if (config.apiKey) {
-          base.env = base.env || {}
-          base.env.vars = base.env.vars || {}
-          const envKey = PROVIDER_ENV_KEY[provider] || 'OPENAI_API_KEY'
-          if (envKey) base.env.vars[envKey] = config.apiKey
+        // 获取当前已注册的 models，保留用户可能手动添加的
+        const existingProvider = base.models.providers[provider] || {}
+        const existingModels = existingProvider.models || []
+
+        // 确定要注册的模型列表
+        const modelStr = config.model || 'deepseek-chat'
+        const shortModel = modelStr.includes('/') ? modelStr.split('/').slice(1).join('/') : modelStr
+        let modelsToRegister = [...registry.defaultModels]
+        // 如果用户指定的模型不在默认列表中，添加进去
+        if (!modelsToRegister.find(m => m.id === shortModel)) {
+          modelsToRegister.push({ id: shortModel, name: shortModel, input: ['text'], contextWindow: 65536 })
+        }
+        // 合并已有的自定义模型
+        for (const em of existingModels) {
+          if (!modelsToRegister.find(m => m.id === em.id)) {
+            modelsToRegister.push(em)
+          }
         }
 
-        // 自定义 baseUrl 存到 env.vars
-        if (config.baseUrl) {
-          base.env = base.env || {}
-          base.env.vars = base.env.vars || {}
-          // 常见的 base URL 环境变量
-          const baseEnvKey = provider === 'openai' ? 'OPENAI_API_BASE'
-            : provider === 'anthropic' ? 'ANTHROPIC_API_BASE'
-            : `${provider.toUpperCase()}_API_BASE`
-          base.env.vars[baseEnvKey] = config.baseUrl
+        base.models.providers[provider] = {
+          baseUrl,
+          apiKey: config.apiKey || existingProvider.apiKey || '',
+          models: modelsToRegister
         }
 
+        // ── agents.defaults.model: 设置默认模型 ──
         base.agents = base.agents || {}
         base.agents.defaults = base.agents.defaults || {}
-        const modelStr = config.model || 'deepseek-chat'
-        // OpenClaw 要求 provider/model 格式，自动补全前缀
         base.agents.defaults.model = {
           primary: modelStr.includes('/') ? modelStr : `${provider}/${modelStr}`
         }
@@ -164,13 +204,13 @@ router.get('/templates', (req, res) => {
         name: 'DeepSeek V3',
         provider: 'deepseek',
         model: 'deepseek/deepseek-chat',
-        baseUrl: '',
+        baseUrl: 'https://api.deepseek.com/v1',
         desc: '推荐 - 高性价比国产大模型'
       },
       {
         name: '通义千问 (Qwen)',
-        provider: 'openai',
-        model: 'openai/qwen-plus',
+        provider: 'qwen',
+        model: 'qwen/qwen-plus',
         baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
         desc: '阿里云通义千问，需设置 DashScope API Key'
       },
@@ -178,21 +218,21 @@ router.get('/templates', (req, res) => {
         name: 'OpenAI GPT-4o',
         provider: 'openai',
         model: 'openai/gpt-4o',
-        baseUrl: '',
+        baseUrl: 'https://api.openai.com/v1',
         desc: 'OpenAI GPT-4o'
       },
       {
         name: 'Claude Opus',
         provider: 'anthropic',
         model: 'anthropic/claude-opus-4-6',
-        baseUrl: '',
+        baseUrl: 'https://api.anthropic.com/v1',
         desc: 'Anthropic Claude'
       },
       {
         name: 'Ollama 本地模型',
-        provider: 'openai',
-        model: 'openai/llama3.1',
-        baseUrl: 'http://localhost:11434',
+        provider: 'ollama',
+        model: 'ollama/llama3.1',
+        baseUrl: 'http://localhost:11434/v1',
         desc: '本地运行，完全离线，隐私安全'
       }
     ]

@@ -37,7 +37,7 @@
         </el-select></div>
         <div class="cfg-row"><span class="cfg-label">API Key</span><el-input v-model="visual.apiKey" class="cfg-input" type="password" show-password placeholder="sk-..." /></div>
         <div class="cfg-row"><span class="cfg-label">Model</span><el-input v-model="visual.model" class="cfg-input" placeholder="deepseek/deepseek-chat"><template #prepend v-if="visual.model && !visual.model.includes('/')">{{ visual.provider }}/</template></el-input><div class="cfg-hint" v-if="visual.model && !visual.model.includes('/')">⚠ 保存时将自动补全为 {{ visual.provider }}/{{ visual.model }}</div></div>
-        <div class="cfg-row" v-if="visual.provider === 'custom'"><span class="cfg-label">Base URL</span><el-input v-model="visual.baseUrl" class="cfg-input" placeholder="https://api.example.com" /></div>
+        <div class="cfg-row"><span class="cfg-label">Base URL</span><el-input v-model="visual.baseUrl" class="cfg-input" placeholder="https://api.deepseek.com/v1" /></div>
       </div>
 
       <div class="config-section">
@@ -73,21 +73,25 @@ async function loadConfig() {
     if (data.json) jsonContent.value = data.json
     if (data.parsed) {
       const p = data.parsed
-      // 从 auth.profiles 中提取第一个 profile
-      if (p.auth?.profiles) {
-        const profileKey = Object.keys(p.auth.profiles)[0]
-        if (profileKey) {
-          const prof = p.auth.profiles[profileKey]
-          visual.provider = prof.provider || 'deepseek'
-        }
+      // 从 agents.defaults.model.primary 提取 provider
+      const primaryModel = p.agents?.defaults?.model?.primary || ''
+      if (primaryModel.includes('/')) {
+        visual.provider = primaryModel.split('/')[0]
       }
-      // API Key 从 env.vars 读取（OpenClaw 标准格式）
-      const envVars = p.env?.vars || {}
-      const provEnvMap = { deepseek: 'DEEPSEEK_API_KEY', openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', qwen: 'QWEN_PORTAL_API_KEY' }
-      visual.apiKey = envVars[provEnvMap[visual.provider]] || Object.values(envVars).find(v => typeof v === 'string' && v.startsWith('sk-')) || ''
-      visual.baseUrl = envVars[`${visual.provider.toUpperCase()}_API_BASE`] || ''
+      // 从 models.providers 读取 apiKey 和 baseUrl（OpenClaw 标准格式）
+      const provCfg = p.models?.providers?.[visual.provider]
+      if (provCfg) {
+        visual.apiKey = provCfg.apiKey || ''
+        visual.baseUrl = provCfg.baseUrl || ''
+      } else {
+        // 兼容旧配置：从 env.vars 读取
+        const envVars = p.env?.vars || {}
+        const provEnvMap = { deepseek: 'DEEPSEEK_API_KEY', openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', qwen: 'QWEN_PORTAL_API_KEY' }
+        visual.apiKey = envVars[provEnvMap[visual.provider]] || Object.values(envVars).find(v => typeof v === 'string' && v.startsWith('sk-')) || ''
+        visual.baseUrl = ''
+      }
       // model
-      if (p.agents?.defaults?.model?.primary) visual.model = p.agents.defaults.model.primary
+      if (primaryModel) visual.model = primaryModel
       // gateway
       if (p.gateway?.port) visual.gatewayPort = p.gateway.port
       // logLevel 从顶层 logging 读取

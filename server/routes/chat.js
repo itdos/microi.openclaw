@@ -21,35 +21,46 @@ function readConfig() {
   } catch { return null }
 }
 
-// provider → 环境变量名映射
-const PROVIDER_ENV_KEY = {
-  deepseek: 'DEEPSEEK_API_KEY',
-  openai: 'OPENAI_API_KEY',
-  anthropic: 'ANTHROPIC_API_KEY',
-  qwen: 'QWEN_PORTAL_API_KEY',
-  custom: 'OPENAI_API_KEY'
+// provider → 默认 base URL
+const PROVIDER_BASE_URL = {
+  deepseek: 'https://api.deepseek.com',
+  openai: 'https://api.openai.com',
+  anthropic: 'https://api.anthropic.com',
+  qwen: 'https://dashscope.aliyuncs.com/compatible-mode',
+  ollama: 'http://localhost:11434'
 }
 
-/** 从配置中读取 LLM 信息 */
+/** 从配置中读取 LLM 信息（优先从 models.providers 读取） */
 function getModelConfig(config) {
   if (!config) return null
-  const profiles = config.auth?.profiles || {}
-  const profileKey = Object.keys(profiles)[0]
-  if (!profileKey) return null
-  const profile = profiles[profileKey]
-  const provider = profile.provider || 'openai'
   const model = config.agents?.defaults?.model?.primary || ''
+  if (!model) return null
 
-  // API Key 从 env.vars 读取（OpenClaw 标准格式）
-  const envVars = config.env?.vars || {}
-  const envKey = PROVIDER_ENV_KEY[provider] || 'OPENAI_API_KEY'
-  const apiKey = envVars[envKey] || Object.values(envVars).find(v => typeof v === 'string' && v.startsWith('sk-')) || ''
+  // 从 model 名提取 provider
+  const provider = model.includes('/') ? model.split('/')[0] : 'deepseek'
+  const shortModel = model.includes('/') ? model.split('/').slice(1).join('/') : model
+
+  // 优先从 models.providers 读取 apiKey 和 baseUrl（OpenClaw 标准格式）
+  const provCfg = config.models?.providers?.[provider]
+  let apiKey = ''
+  let baseUrl = ''
+  if (provCfg) {
+    apiKey = provCfg.apiKey || ''
+    baseUrl = provCfg.baseUrl || ''
+  }
+
+  // 兼容旧配置：从 env.vars 回退
+  if (!apiKey) {
+    const envVars = config.env?.vars || {}
+    const envKeyMap = { deepseek: 'DEEPSEEK_API_KEY', openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', qwen: 'QWEN_PORTAL_API_KEY' }
+    apiKey = envVars[envKeyMap[provider]] || Object.values(envVars).find(v => typeof v === 'string' && v.startsWith('sk-')) || ''
+  }
 
   return {
     provider,
     apiKey,
-    baseUrl: envVars[`${provider.toUpperCase()}_API_BASE`] || '',
-    model: model.includes('/') ? model.split('/').pop() : model,
+    baseUrl,
+    model: shortModel,
     fullModel: model
   }
 }
@@ -68,12 +79,7 @@ function isGatewayRunning() {
 /** 根据 provider 确定 base URL（直连模式） */
 function resolveBaseUrl(cfg) {
   if (cfg.baseUrl) return cfg.baseUrl.replace(/\/$/, '')
-  switch (cfg.provider) {
-    case 'deepseek': return 'https://api.deepseek.com'
-    case 'openai': return 'https://api.openai.com'
-    case 'anthropic': return 'https://api.anthropic.com'
-    default: return 'https://api.openai.com'
-  }
+  return PROVIDER_BASE_URL[cfg.provider] || 'https://api.openai.com'
 }
 
 /** 通过 OpenClaw Gateway 发送（支持工具调用 / Agent） */
