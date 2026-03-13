@@ -73,8 +73,8 @@ nsis:
       !insertmacro MUI_LANGUAGE "English"
     !macroend
 
-    !include "C:\Users\Administrator\AppData\Local\Temp\t-rlQYdo\1-messages.nsh"
-    !include "C:\Users\Administrator\AppData\Local\Temp\t-rlQYdo\0-messages.nsh"
+    !include "C:\Users\Administrator\AppData\Local\Temp\t-fpD3uP\1-messages.nsh"
+    !include "C:\Users\Administrator\AppData\Local\Temp\t-fpD3uP\0-messages.nsh"
     !addplugindir /x86-unicode "C:\Users\Administrator\AppData\Local\electron-builder\Cache\nsis\nsis-resources-3.4.1\plugins\x86-unicode"
 
     Var newStartMenuLink

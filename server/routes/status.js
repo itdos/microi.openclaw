@@ -83,6 +83,7 @@ router.get('/', async (req, res) => {
     cpuUsage: currentCpuUsage,
     memoryUsage: memUsage,
     taskCount: 0,
+    lastExitInfo: processInfo.lastExitInfo || null,
     metrics: {
       cpu: currentCpuUsage,
       memory: memUsage,

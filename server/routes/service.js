@@ -12,11 +12,22 @@ const { getNodePath, getNpxPath, checkNodeVersion, BUNDLED_NODE_DIR, getBundledO
 let openclawProcess = null
 let processStartTime = null
 
+// ─── 进程输出缓冲（服务端保留，页面刷新不丢失）───
+const MAX_OUTPUT_LINES = 200
+const outputBuffer = []
+let lastExitInfo = null   // { code, signal, time, lastLines }
+
+function pushOutput(line) {
+  outputBuffer.push(line)
+  if (outputBuffer.length > MAX_OUTPUT_LINES) outputBuffer.splice(0, outputBuffer.length - MAX_OUTPUT_LINES)
+}
+
 function getProcessInfo() {
   return {
     running: openclawProcess !== null && !openclawProcess.killed,
     pid: openclawProcess?.pid || null,
-    startTime: processStartTime
+    startTime: processStartTime,
+    lastExitInfo
   }
 }
 
@@ -29,7 +40,7 @@ async function startService() {
 
   // 确保 Node.js 版本够
   const nodePath = await getNodePath()
-  if (nodePath) {
+  if (nodePath && nodePath !== 'node') {
     const info = await checkNodeVersion(nodePath)
     if (!info.ok) {
       return { success: false, message: `Node.js 版本过低 (${info.version})，需要 ≥22。请在环境管理中安装 Node.js 22。` }
@@ -45,6 +56,10 @@ async function startService() {
     }
   }
 
+  // 清空上次退出记录
+  lastExitInfo = null
+  outputBuffer.length = 0
+
   return new Promise((resolve) => {
     // 构建 PATH 以确保内置 Node.js 优先
     const envPath = BUNDLED_NODE_DIR
@@ -53,6 +68,10 @@ async function startService() {
 
     // 优先使用内置 (bundled) 的 openclaw CLI
     const nodePath2 = nodePath || 'node'
+    const launchInfo = bundledCli
+      ? `${nodePath2} ${bundledCli} gateway`
+      : `${npxPath} --no-install openclaw gateway`
+
     if (bundledCli) {
       openclawProcess = spawn(nodePath2, [bundledCli, 'gateway'], {
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -68,38 +87,80 @@ async function startService() {
     }
 
     processStartTime = new Date()
+    let resolved = false
+
+    // 记录启动命令
+    const startMsg = `[启动] ${launchInfo} (Node: ${nodePath2})`
+    pushOutput(startMsg)
+    if (global.broadcastLog) global.broadcastLog(startMsg)
+    if (global.broadcastOutput) global.broadcastOutput(startMsg)
 
     openclawProcess.stdout.on('data', (data) => {
       const text = data.toString()
+      text.split('\n').filter(l => l.trim()).forEach(l => pushOutput(l))
       if (global.broadcastLog) global.broadcastLog(text)
       if (global.broadcastOutput) global.broadcastOutput(text)
     })
 
     openclawProcess.stderr.on('data', (data) => {
       const text = data.toString()
+      // stderr 加 [ERR] 前缀方便识别
+      text.split('\n').filter(l => l.trim()).forEach(l => pushOutput(`[ERR] ${l}`))
       if (global.broadcastLog) global.broadcastLog(text)
       if (global.broadcastOutput) global.broadcastOutput(text)
     })
 
-    openclawProcess.on('close', (code) => {
-      if (global.broadcastLog) global.broadcastLog(`[SYSTEM] OpenClaw Gateway 退出，代码: ${code}`)
-      if (global.broadcastOutput) global.broadcastOutput(`[SYSTEM] 进程已退出 (code: ${code})`)
+    openclawProcess.on('close', (code, signal) => {
+      const exitTime = new Date().toLocaleTimeString()
+      const runSeconds = processStartTime ? Math.round((Date.now() - processStartTime.getTime()) / 1000) : 0
+
+      // 分析退出原因
+      let reason = ''
+      const lastLines = outputBuffer.slice(-20).join('\n')
+      if (/Node\.js v22/i.test(lastLines)) reason = 'Node.js 版本过低，需要 ≥22.12'
+      else if (/already running|lock timeout/i.test(lastLines)) reason = '端口被占用或已有 Gateway 实例在运行'
+      else if (/Unrecognized key|Config invalid/i.test(lastLines)) reason = '配置文件格式错误'
+      else if (/EADDRINUSE|already in use/i.test(lastLines)) reason = `端口 18789 被其他程序占用`
+      else if (code !== 0 && runSeconds < 5) reason = '启动异常（秒退）'
+
+      const exitMsg = `[退出] Gateway 进程已结束 (code: ${code}, signal: ${signal || '无'}, 运行: ${runSeconds}秒)${reason ? ' — 原因: ' + reason : ''}`
+      pushOutput(exitMsg)
+
+      lastExitInfo = {
+        code, signal: signal || null, time: exitTime, runSeconds,
+        reason: reason || (code === 0 ? '正常退出' : `异常退出 (code: ${code})`),
+        lastLines: outputBuffer.slice(-30)
+      }
+
+      if (global.broadcastLog) global.broadcastLog(exitMsg)
+      if (global.broadcastOutput) global.broadcastOutput(exitMsg)
+
       openclawProcess = null
       processStartTime = null
+
+      // 如果进程在 resolve 之前就退出了（极速崩溃）
+      if (!resolved) {
+        resolved = true
+        resolve({ success: false, message: exitMsg })
+      }
     })
 
     openclawProcess.on('error', (err) => {
-      if (global.broadcastLog) global.broadcastLog(`[ERROR] Gateway 启动失败: ${err.message}`)
+      const errMsg = `[错误] Gateway 进程启动失败: ${err.message}`
+      pushOutput(errMsg)
+      if (global.broadcastLog) global.broadcastLog(errMsg)
+      if (global.broadcastOutput) global.broadcastOutput(errMsg)
       openclawProcess = null
       processStartTime = null
-      resolve({ success: false, message: '启动失败: ' + err.message })
+      if (!resolved) { resolved = true; resolve({ success: false, message: errMsg }) }
     })
 
     setTimeout(() => {
-      if (openclawProcess && !openclawProcess.killed) {
+      if (!resolved && openclawProcess && !openclawProcess.killed) {
+        resolved = true
         resolve({ success: true, message: 'OpenClaw Gateway 已启动', pid: openclawProcess.pid })
       }
-    }, 2000)
+    }, 3000) // 等 3 秒判断是否存活（之前 2 秒太短）
   })
 }
 
@@ -139,6 +200,11 @@ router.post('/restart', async (req, res) => {
 
 router.get('/status', (req, res) => {
   res.json(getProcessInfo())
+})
+
+// 获取服务端缓冲的进程输出（页面刷新也能看到历史）
+router.get('/output', (req, res) => {
+  res.json({ lines: outputBuffer.slice(), lastExitInfo })
 })
 
 module.exports = router

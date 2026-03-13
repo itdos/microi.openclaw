@@ -24,6 +24,15 @@
       </div>
     </div>
 
+    <!-- 异常退出提醒 -->
+    <div class="exit-alert" v-if="!serviceRunning && exitInfo">
+      <div class="exit-alert-header">⚠️ Gateway 已停止</div>
+      <div class="exit-alert-body">
+        <div class="exit-reason">{{ exitInfo.reason }}</div>
+        <div class="exit-detail">退出码: {{ exitInfo.code }} | 运行 {{ exitInfo.runSeconds }}秒 | {{ exitInfo.time }}</div>
+      </div>
+    </div>
+
     <!-- 进程资源监控 -->
     <div class="section" v-if="serviceRunning">
       <h3 class="section-title">📊 资源占用</h3>
@@ -66,6 +75,7 @@ const serviceRunning = ref(false)
 const servicePid = ref(0)
 const uptime = ref('')
 const actionLoading = ref(false)
+const exitInfo = ref(null)
 const metrics = reactive({ cpu: 0, memory: 0, threads: 0, connections: 0 })
 const processOutput = ref([])
 const outputRef = ref(null)
@@ -75,9 +85,10 @@ let wsActive = false
 
 function barColor(val) { return val >= 90 ? '#ef4444' : val >= 70 ? '#f59e0b' : '#22c55e' }
 function classifyLine(line) {
-  if (/error|exception|traceback/i.test(line)) return 'error'
-  if (/warn/i.test(line)) return 'warning'
-  if (/success|started|完成/i.test(line)) return 'success'
+  if (/error|exception|traceback|\[ERR\]|\[错误\]|\[退出\].*异常|failed/i.test(line)) return 'error'
+  if (/warn|⚠/i.test(line)) return 'warning'
+  if (/success|started|listening|完成|已启动|heartbeat/i.test(line)) return 'success'
+  if (/\[启动\]/i.test(line)) return 'info-highlight'
   return 'info'
 }
 
@@ -85,15 +96,36 @@ async function loadStatus() {
   try {
     const res = await fetch('/api/status')
     const data = await res.json()
+    const wasRunning = serviceRunning.value
     serviceRunning.value = data.openclaw_running || false
     servicePid.value = data.openclaw_pid || 0
     uptime.value = data.uptime || ''
     if (data.metrics) Object.assign(metrics, data.metrics)
+    // 如果刚刚从运行变为停止，自动拉取最新的服务端缓冲输出
+    if (wasRunning && !serviceRunning.value) loadBufferedOutput()
+  } catch { /* ignore */ }
+}
+
+async function loadBufferedOutput() {
+  try {
+    const res = await fetch('/api/service/output')
+    const data = await res.json()
+    if (data.lines && data.lines.length) {
+      // 合并服务端缓冲（去重：只添加当前 processOutput 中没有的）
+      const existing = new Set(processOutput.value.slice(-50))
+      for (const line of data.lines) {
+        if (!existing.has(line)) processOutput.value.push(line)
+      }
+      if (processOutput.value.length > 500) processOutput.value.splice(0, processOutput.value.length - 500)
+      scrollOutput()
+    }
+    if (data.lastExitInfo) exitInfo.value = data.lastExitInfo
   } catch { /* ignore */ }
 }
 
 async function handleAction(action) {
   actionLoading.value = true
+  if (action === 'start' || action === 'restart') exitInfo.value = null
   processOutput.value.push(`[系统] 正在${action === 'start' ? '启动' : action === 'stop' ? '停止' : '重启'}服务...`)
   try {
     const res = await fetch('/api/service/' + action, { method: 'POST' })
@@ -131,6 +163,7 @@ function scrollOutput() {
 onActivated(() => {
   wsActive = true
   loadStatus()
+  loadBufferedOutput()
   connectWebSocket()
   pollTimer = setInterval(loadStatus, 5000)
 })
@@ -179,6 +212,13 @@ onUnmounted(() => {
 .output-line.error { color: #ef4444; }
 .output-line.warning { color: #f59e0b; }
 .output-line.success { color: #22c55e; }
+.output-line.info-highlight { color: #60a5fa; }
 .empty { text-align: center; padding: 20px; color: #4b5563; }
+
+.exit-alert { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25); border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; }
+.exit-alert-header { font-size: 15px; font-weight: 700; color: #ef4444; margin-bottom: 8px; }
+.exit-alert-body { font-size: 13px; }
+.exit-reason { color: #fca5a5; font-weight: 600; margin-bottom: 4px; }
+.exit-detail { color: #6b7280; font-size: 11px; }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
 </style>
