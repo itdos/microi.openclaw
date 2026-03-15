@@ -66,7 +66,6 @@
 <img src="https://static.itdos.com/openclaw/preview/3.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/4.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/5.png" style="margin: 5px;" />
-<img src="https://static.itdos.com/openclaw/preview/6.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/7.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/8.png" style="margin: 5px;" /> 
 
