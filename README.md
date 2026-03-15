@@ -1,6 +1,8 @@
-﻿# 🦞 Microi.OpenClaw
+﻿# 🦞 Microi.OpenClaw 吾码小龙虾
 
-**OpenClaw 本地管理工具** —— AI 智能助手网关 · 一键环境搭建 · 多模型接入 · 可独立运行/可接入 Microi 平台
+> **让每一个人都能轻松拥有自己的 AI 智能助手**
+>
+> 国内网络直连 · 无需额外网络工具 · 一键部署全套 AI 环境 · 秒级接入主流大模型
 
 <p>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue" />
@@ -9,36 +11,49 @@
   <img src="https://img.shields.io/badge/Electron-33-9cf" />
   <img src="https://img.shields.io/badge/Express-4.x-lightgrey" />
   <img src="https://img.shields.io/badge/license-MIT-orange" />
+  <img src="https://img.shields.io/badge/%E5%9B%BD%E5%86%85%E7%BD%91%E7%BB%9C-%E7%9B%B4%E8%BF%9E%E5%8F%AF%E7%94%A8-brightgreen" />
 </p>
 
 ---
 
 ## 📖 简介
 
-`Microi.OpenClaw` 是 [OpenClaw](https://github.com/openclaw/openclaw) 的 **本地桌面管理工具**（Electron + Vue 3），支持 Windows / macOS / Linux。
+**Microi.OpenClaw 吾码小龙虾** 是 [OpenClaw](https://github.com/openclaw/openclaw) 的 **一站式本地桌面管理平台**，基于 Electron + Vue 3 构建，支持 Windows / macOS / Linux 全平台。
+
+无论你是技术小白还是资深开发者，打开即用 —— 零门槛搭建属于自己的私有 AI 智能助手，全程 **国内网络直连**，内置加速镜像，无需任何额外网络工具，一键完成 Node.js + OpenClaw + Git 全套环境安装，5 分钟内让 AI 为你工作。
+
+### 为什么选择吾码小龙虾？
+
+| 痛点 | 吾码小龙虾怎么解决 |
+|---|---|
+| 😖 环境配置太复杂，不知道装什么 | **一键安装**全套依赖，无需手动配置任何环境变量 |
+| 🌐 国内访问 npm / GitHub 速度慢 | 内置**国内加速镜像**，所有资源均可直连下载 |
+| 🤖 大模型 API 不知道怎么接 | 内置主流模型**一键模板**，填入 API Key 即可使用 |
+| 🔒 担心数据安全，不想用云端服务 | **完全本地运行**，对话数据不经过任何第三方服务器 |
+| 🛠️ 想扩展 AI 能力但不会开发 | 可视化**插件市场**，微信机器人/语音通话等一键安装 |
 
 ### 核心功能
 
 | 功能 | 说明 |
 |---|---|
-| 🚀 一键安装 | 全自动下载安装 Node.js 22 便携版 + OpenClaw CLI + MinGit，无需手动配置 |
-| 💬 AI 对话 | 内置聊天界面，自然语言与 AI 实时交互，支持流式输出 (SSE) |
-| 🤖 多模型接入 | 支持 **DeepSeek-V3**、**通义千问 (Qwen)**、**Ollama** 本地模型、GPT-4o、Claude 等，一键切换 |
-| ▶️ 服务管理 | 启动/停止/重启 OpenClaw Gateway，实时查看运行日志与 CPU/内存/网络监控 |
-| ⚙️ 配置编辑 | 可视化编辑 openclaw.json（可视化 + JSON 源码双模式 + 模型模板快选） |
-| 🌍 浏览器自动化 | 配置 Chromium / Chrome 路径，支持 headless/headed 模式，为 AI 赋予浏览器能力 |
-| 🔗 远程连接 | 接入 [Microi 吾码低代码平台](https://microi.net)，实现云端统一管理多节点 |
+| 🚀 一键部署 | 全自动下载安装 Node.js 22 便携版 + OpenClaw CLI + MinGit，**全程国内加速镜像**，无需手动配置任何环境变量，3 分钟完成全套部署 |
+| 💬 AI 对话 | 内置高颜值聊天界面，与 AI 实时对话，支持流式输出（SSE），对话数据**完全本地存储**，绝不上传第三方 |
+| 🤖 多模型接入 | 内置主流模型一键模板，**DeepSeek-V3、通义千问(Qwen)、MiniMax、Ollama 本地模型**、GPT-4o、Claude 等一键切换，填入 API Key 即用 |
+| ▶️ 服务管理 | 可视化启动/停止/重启 OpenClaw 小龙虾网关，实时进程日志 · 就绪状态检测 · CPU/内存/网络全维度监控 |
+| ⚙️ 配置编辑 | 可视化编辑 openclaw.json，支持表单模式 + JSON 源码双模式 + 模型模板快选，改完即生效 |
+| 🌍 浏览器自动化 | 为 AI 赋予「眼睛和手」，配置 Chromium/Chrome 路径，支持 headless/headed 模式，让 AI 能操控浏览器 |
+| 🔗 远程连接 | 接入 [Microi 吾码低代码平台](https://microi.net)，实现云端统一管理多节点，企业级多机部署方案 |
 
-### 🧩 插件管理（亮点）
+### 🧩 插件管理（核心亮点）
 
-通过可视化插件市场，一键扩展 AI 能力，典型应用场景：
+通过可视化插件市场，**一键安装**即可为 AI 赋予各种平台的交互能力：
 
-- 🤖 **微信 AI 机器人** — 自动监控消息、智能回复、群管理（`@icesword760/openclaw-wechat`）
-- 📢 **全自动全平台发布** — 文章 / 评论一键同步推送到微信、Teams、Matrix、Nostr 等多个平台
-- 📞 **AI 语音通话** — 接入实时语音对话能力（`@openclaw/voice-call`）
-- 👥 **Microsoft Teams / Matrix / Nostr** — 多平台社交通道集成
+- 🤖 **微信 AI 机器人** — 自动监控私信/群消息、智能回复、群管理，解放双手（`@icesword760/openclaw-wechat`）
+- 📢 **全平台内容分发** — 文章/消息一键同步推送到微信、Teams、Matrix、Nostr 等多个渠道
+- 📞 **AI 语音通话** — 接入实时语音对话，打电话也能 AI 接待（`@openclaw/voice-call`）
+- 👥 **Microsoft Teams / Matrix / Nostr** — 多平台社交通道无缝集成
 
-> 💡 本项目可 **完全独立运行**（自带 AI 对话和模型配置），也可搭配 **Microi 吾码低代码平台** 实现多节点集中管控。
+> 💡 **完全独立运行**：无需任何云端服务，本工具开箱即用；也可搭配 **Microi 吾码低代码平台** 实现企业级多节点集中管控。
 
 ---
 
@@ -106,18 +121,16 @@ microi.openclaw/
 
 ## 🚀 快速开始
 
-### 普通用户（推荐）
+### 普通用户（推荐，3 分钟上手）
 
-直接下载安装包，双击安装即可使用，**无需任何编程知识**：
+无需任何编程知识，下载安装包双击安装即可 —— **全程国内加速下载，无需额外网络工具**：
 
 | 平台 | 下载 |
 |---|---|
-| Windows | [Microi.OpenClaw Setup 1.0.0.exe](https://gitee.com/microi-net/microi.openclaw/releases) |
-| macOS (Intel) | [Microi.OpenClaw-1.0.0.dmg (x64)](https://gitee.com/microi-net/microi.openclaw/releases) |
-| macOS (Apple Silicon) | [Microi.OpenClaw-1.0.0-arm64.dmg](https://gitee.com/microi-net/microi.openclaw/releases) |
-| Linux | [Microi.OpenClaw-1.0.0.AppImage](https://gitee.com/microi-net/microi.openclaw/releases) |
-
-安装后打开应用，进入 **环境管理**，点击 **一键安装全部依赖**，即可自动下载 Node.js 22 和 OpenClaw CLI。
+| Windows | [Microi.OpenClaw Setup.exe](https://gitee.com/microi-net/microi.openclaw/releases) |
+| macOS (Intel) | [Microi.OpenClaw.dmg (x64)](https://gitee.com/microi-net/microi.openclaw/releases) |
+| macOS (Apple Silicon) | [Microi.OpenClaw-arm64.dmg](https://gitee.com/microi-net/microi.openclaw/releases) |
+| Linux | [Microi.OpenClaw.AppImage](https://gitee.com/microi-net/microi.openclaw/releases) |
 
 ### 开发者
 
@@ -139,39 +152,39 @@ npm run dev
 > Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 > ```
 
-### 首次使用
+### 首次使用（5 步完成部署）
 
-1. 打开管理界面，进入 **环境管理** 页面
-2. 点击 **🚀 一键安装全部依赖**（自动下载 Node.js 22 便携版 + OpenClaw CLI）
+1. 打开 **吾码小龙虾**，进入 **环境管理** 页面
+2. 点击 **🚀 一键安装全部依赖**（程序自动通过国内镜像下载 Node.js 22 便携版 + OpenClaw 小龙虾 CLI + MinGit，无需手动操作）
 3. 全部显示 ✅ 后，进入 **配置编辑** 页面
-4. 选择模型模板（如 DeepSeek V3），填入 API Key，点击保存
-5. 进入 **服务管理** 启动 Gateway，或直接在 **AI 对话** 中与 AI 交互
-6. 侧边栏底部可查看当前 **内网/外网 IP + 端口**，路由器映射时使用
+4. 选择模型模板（如 **DeepSeek V3**），填入 API Key，点击保存
+5. 进入 **服务管理** 点击启动，等待服务就绪提示后即可在 **AI 对话** 中与 AI 畅聊
 
 ### 支持的大模型
 
 | 模型 | 配置方式 | 说明 |
 |---|---|---|
-| DeepSeek-V3 | 内置模板，填 API Key 即可 | 推荐 · 高性价比国产大模型 |
-| 通义千问 (Qwen) | 内置模板，填 DashScope API Key | 阿里云通义千问 |
-| Ollama 本地模型 | 内置模板，填本地地址 | 完全离线，隐私安全 |
-| GPT-4o | 内置模板，填 OpenAI Key | OpenAI |
-| Claude | 内置模板，填 Anthropic Key | Anthropic |
-| 自定义 | 手动填写 Base URL + Key | 兼容 OpenAI 格式的任意服务 |
+| **DeepSeek-V3** | 内置模板，填 API Key 即可 | 🔥 推荐首选 · 高性价比国产旗舰大模型 |
+| **通义千问 (Qwen)** | 内置模板，填 DashScope API Key | 阿里云通义千问，国内直连稳定 |
+| **MiniMax** | 内置模板，填 API Key 即可 | MiniMax M2.5，国产高质量模型 |
+| **Ollama 本地模型** | 内置模板，填本地地址 | 完全离线运行，数据100%不出本机 |
+| GPT-4o | 内置模板，填 OpenAI Key | OpenAI 系列 |
+| Claude | 内置模板，填 Anthropic Key | Anthropic Claude 系列 |
+| 自定义 | 手动填写 Base URL + Key | 兼容 OpenAI 格式的任意推理服务 |
 
 ---
 
 ## ⚙️ 独立运行 vs 接入 Microi 平台
 
-### 独立运行（无需 Microi 平台）
+### 独立运行（零依赖，开箱即用）
 
-本工具 **开箱即用**，独立运行时提供以下功能：
+**吾码小龙虾**本身就是完整的 AI 管理平台，不依赖任何云端服务，独立运行提供：
 
-- 💬 **AI 对话**：内置聊天框，直接与大模型交互
-- 🤖 **模型配置**：可视化切换 DeepSeek / Qwen / Ollama / GPT / Claude
-- ▶️ **Gateway 管理**：启动/停止/重启/日志查看
-- 📦 **环境自检**：Node.js 22 + npm + OpenClaw CLI + Git
-- 🌐 **网络信息**：显示 IP 和端口，支持路由器端口映射后外网访问
+- 💬 **AI 对话**：内置聊天框，国内模型直连，对话数据完全本地
+- 🤖 **模型配置**：可视化切换 DeepSeek / Qwen / MiniMax / Ollama / GPT / Claude
+- ▶️ **Gateway 管理**：启动/停止/重启/实时日志/就绪检测
+- 📦 **环境自检**：Node.js 22 + npm + OpenClaw CLI + Git 一键部署
+- 🌐 **网络信息**：显示内外网 IP 和端口，支持路由器端口映射后局域网/广域网访问
 
 ### 接入 Microi 吾码低代码平台
 
@@ -333,15 +346,18 @@ https://your-cdn.com/openclaw/
 
 ## ❓ 常见问题
 
-### Q: 一键安装卡住或失败？
+### Q: 环境安装速度慢或失败？
 
-Node.js 22 便携版约 30MB，国内网络可能较慢。程序会自动从 nodejs.org 下载。如果多次失败，可手动安装 Node.js 22 并确保加入 PATH。
+程序默认走国内加速镜像（Node.js 镜像站 + npmmirror），正常情况下国内网络几十秒即可完成。如多次失败：
+- 检查本机网络是否正常
+- 在环境管理页面重试单项安装
+- 也可手动安装 Node.js 22 并加入 PATH，程序会自动识别
 
 ### Q: 安装 OpenClaw CLI 失败？
 
 ```bash
-# 手动安装
-npm install -g openclaw@latest
+# 手动安装（国内加速）
+npm install -g openclaw@latest --registry https://registry.npmmirror.com
 ```
 
 ### Q: 端口 5567 被占用？
@@ -372,8 +388,8 @@ npm install -g openclaw@latest
 
 | 项目 | 说明 |
 |---|---|
-| [OpenClaw](https://github.com/openclaw/openclaw) | OpenClaw Node.js AI 智能助手网关 |
-| [Microi.net](https://microi.net) | Microi 吾码低代码平台 |
+| [OpenClaw 小龙虾](https://github.com/openclaw/openclaw) | OpenClaw Node.js AI 智能助手网关（吾码小龙虾的底层引擎） |
+| [Microi.net 吾码](https://microi.net) | Microi 吾码低代码平台，搭配小龙虾实现企业级多节点管控 |
 
 ---
 
@@ -383,4 +399,4 @@ MIT License
 
 ---
 
-Made with ❤️ for the OpenClaw & Microi community
+<p align="center">Made with ❤️ by <a href="https://microi.net">Microi 吾码团队</a> · 让 AI 真正属于每一个人</p>
