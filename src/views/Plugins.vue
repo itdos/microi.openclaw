@@ -17,7 +17,7 @@
         </h3>
         <span class="wizard-status" v-if="!wxExpanded">
           <template v-if="wxAllDone">✅ 已配置完成</template>
-          <template v-else>进度 {{ wxDoneCount }}/5</template>
+          <template v-else>进度 {{ wxDoneCount }}/6</template>
         </span>
       </div>
 
@@ -40,62 +40,100 @@
           </div>
         </div>
 
-        <!-- Step 2: 配置 .env -->
-        <div :class="['step', wxStep >= 2 ? 'active' : '', wx.installed ? 'done' : '']">
+        <!-- Step 2: Redis 一键安装 -->
+        <div :class="['step', wxStep >= 2 ? 'active' : '', wx.redis.running ? 'done' : '']">
           <div class="step-num">2</div>
           <div class="step-body">
-            <div class="step-title">配置基础参数</div>
-            <div class="step-desc">端口、管理密钥、Redis 和 MySQL 连接。通常保持默认即可</div>
+            <div class="step-title">安装并启动 Redis</div>
+            <div class="step-desc">WeChatPadPro 需要 Redis 做会话缓存。可一键安装便携版 Redis（约 5MB），无需手动配置</div>
             <div class="step-actions" v-if="wx.installed">
-              <div class="env-form">
-                <div class="env-row">
-                  <label>服务端口</label>
-                  <el-input v-model="wxEnv.PORT" size="small" class="env-input" />
-                </div>
-                <div class="env-row">
-                  <label>管理密钥</label>
-                  <el-input v-model="wxEnv.ADMIN_KEY" size="small" class="env-input" />
-                </div>
-                <div class="env-row">
-                  <label>Redis 地址</label>
-                  <el-input v-model="wxEnv.REDIS_HOST" size="small" class="env-input" placeholder="127.0.0.1" />
-                </div>
-                <div class="env-row">
-                  <label>Redis 端口</label>
-                  <el-input v-model="wxEnv.REDIS_PORT" size="small" class="env-input" placeholder="6379" />
-                </div>
-                <div class="env-row">
-                  <label>MySQL 连接串</label>
-                  <el-input v-model="wxEnv.MYSQL_CONNECT_STR" size="small" class="env-input env-input-wide" placeholder="user:pass@tcp(host:3306)/db?charset=utf8mb4&parseTime=true&loc=Local" />
-                </div>
-              </div>
-              <el-button size="small" class="btn-install" @click="wxSaveEnv" :loading="wxBusy === 'env'">💾 保存配置</el-button>
-            </div>
-            <div v-else class="step-locked">请先完成第 1 步</div>
-          </div>
-        </div>
-
-        <!-- Step 3: 启动 WeChatPadPro -->
-        <div :class="['step', wxStep >= 3 ? 'active' : '', wx.running ? 'done' : '']">
-          <div class="step-num">3</div>
-          <div class="step-body">
-            <div class="step-title">启动 WeChatPadPro 服务</div>
-            <div class="step-desc">启动服务后才能生成 Token 和登录微信</div>
-            <div class="step-actions" v-if="wx.installed">
-              <el-button v-if="!wx.running" class="btn-glow" size="small" :loading="wxBusy === 'start'" @click="wxStart">🚀 启动服务</el-button>
+              <el-button v-if="!wx.redis.installed" class="btn-glow" size="small" :loading="wxBusy === 'redis-dl'" @click="wxRedisDownload">📥 一键安装 Redis</el-button>
               <template v-else>
-                <span class="tag-ok">✅ 运行中</span>
-                <span class="step-detail">端口 {{ wx.port }}</span>
-                <el-button size="small" class="btn-ghost" :loading="wxBusy === 'stop'" @click="wxStop" style="margin-left:12px">⏹ 停止</el-button>
+                <el-button v-if="!wx.redis.running" class="btn-glow" size="small" :loading="wxBusy === 'redis-start'" @click="wxRedisStart">🚀 启动 Redis</el-button>
+                <template v-else>
+                  <span class="tag-ok">✅ 运行中</span>
+                  <span class="step-detail">{{ wx.redis.host }}:{{ wx.redis.port }}</span>
+                  <el-button size="small" class="btn-ghost" :loading="wxBusy === 'redis-stop'" @click="wxRedisStop" style="margin-left:8px">⏹ 停止</el-button>
+                </template>
               </template>
             </div>
             <div v-else class="step-locked">请先完成第 1 步</div>
           </div>
         </div>
 
-        <!-- Step 4: 生成 Token -->
-        <div :class="['step', wxStep >= 4 ? 'active' : '', wx.token ? 'done' : '']">
+        <!-- Step 3: MySQL 配置 -->
+        <div :class="['step', wxStep >= 3 ? 'active' : '', wxMysqlConfigured ? 'done' : '']">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">配置 MySQL 数据库</div>
+            <div class="step-desc">WeChatPadPro 使用 MySQL 存储数据（Go 程序，不支持 SQLite）。请填写你的 MySQL 连接信息，系统会自动生成 Go 格式连接串</div>
+            <div class="step-actions" v-if="wx.installed">
+              <div class="env-form">
+                <div class="env-row">
+                  <label>MySQL 主机</label>
+                  <el-input v-model="wxMysql.host" size="small" class="env-input" placeholder="127.0.0.1 或远程IP" />
+                </div>
+                <div class="env-row">
+                  <label>端口</label>
+                  <el-input v-model="wxMysql.port" size="small" class="env-input env-input-sm" placeholder="3306" />
+                </div>
+                <div class="env-row">
+                  <label>用户名</label>
+                  <el-input v-model="wxMysql.user" size="small" class="env-input" placeholder="root" />
+                </div>
+                <div class="env-row">
+                  <label>密码</label>
+                  <el-input v-model="wxMysql.password" size="small" class="env-input" type="password" show-password placeholder="数据库密码" />
+                </div>
+                <div class="env-row">
+                  <label>数据库名</label>
+                  <el-input v-model="wxMysql.database" size="small" class="env-input" placeholder="weixin" />
+                </div>
+              </div>
+              <div class="dsn-preview" v-if="wxMysql.host && wxMysql.user">
+                <span class="dsn-label">生成的连接串：</span>
+                <code>{{ wxMysqlDsn }}</code>
+              </div>
+              <el-button size="small" class="btn-install" @click="wxSaveMysql" :loading="wxBusy === 'mysql'">💾 保存 MySQL 配置</el-button>
+            </div>
+            <div v-else class="step-locked">请先完成第 1 步</div>
+          </div>
+        </div>
+
+        <!-- Step 4: 基础参数 + 启动 WeChatPadPro -->
+        <div :class="['step', wxStep >= 4 ? 'active' : '', wx.running ? 'done' : '']">
           <div class="step-num">4</div>
+          <div class="step-body">
+            <div class="step-title">配置参数并启动 WeChatPadPro 服务</div>
+            <div class="step-desc">设置服务端口和管理密钥，然后启动服务</div>
+            <div class="step-actions" v-if="wx.installed">
+              <div class="env-form">
+                <div class="env-row">
+                  <label>服务端口</label>
+                  <el-input v-model="wxEnv.PORT" size="small" class="env-input env-input-sm" />
+                </div>
+                <div class="env-row">
+                  <label>管理密钥</label>
+                  <el-input v-model="wxEnv.ADMIN_KEY" size="small" class="env-input" />
+                </div>
+                <el-button size="small" class="btn-ghost" @click="wxSaveEnv" :loading="wxBusy === 'env'" style="margin-left:4px">💾 保存</el-button>
+              </div>
+              <div style="margin-top:10px">
+                <el-button v-if="!wx.running" class="btn-glow" size="small" :loading="wxBusy === 'start'" @click="wxStart">🚀 启动服务</el-button>
+                <template v-else>
+                  <span class="tag-ok">✅ 运行中</span>
+                  <span class="step-detail">端口 {{ wx.port }}</span>
+                  <el-button size="small" class="btn-ghost" :loading="wxBusy === 'stop'" @click="wxStop" style="margin-left:12px">⏹ 停止</el-button>
+                </template>
+              </div>
+            </div>
+            <div v-else class="step-locked">请先完成第 1 步</div>
+          </div>
+        </div>
+
+        <!-- Step 5: 生成 Token -->
+        <div :class="['step', wxStep >= 5 ? 'active' : '', wx.token ? 'done' : '']">
+          <div class="step-num">5</div>
           <div class="step-body">
             <div class="step-title">生成授权 Token</div>
             <div class="step-desc">Token 用于 OpenClaw 微信插件连接 WeChatPadPro 服务</div>
@@ -106,13 +144,13 @@
                 <code>{{ wx.token.length > 40 ? wx.token.slice(0, 40) + '...' : wx.token }}</code>
               </div>
             </div>
-            <div v-else class="step-locked">请先启动服务（第 3 步）</div>
+            <div v-else class="step-locked">请先启动服务（第 4 步）</div>
           </div>
         </div>
 
-        <!-- Step 5: 安装插件 + 写入配置 -->
-        <div :class="['step', wxStep >= 5 ? 'active' : '', wxAllDone ? 'done' : '']">
-          <div class="step-num">5</div>
+        <!-- Step 6: 安装插件 + 写入配置 -->
+        <div :class="['step', wxStep >= 6 ? 'active' : '', wxAllDone ? 'done' : '']">
+          <div class="step-num">6</div>
           <div class="step-body">
             <div class="step-title">安装微信插件 &amp; 应用配置</div>
             <div class="step-desc">安装 @icesword760/openclaw-wechat 插件，并自动将 Token、地址写入 openclaw.json</div>
@@ -128,7 +166,7 @@
                 🎉 全部完成！重启 Gateway 即可使用微信 AI 机器人
               </div>
             </div>
-            <div v-else class="step-locked">请先生成 Token（第 4 步）</div>
+            <div v-else class="step-locked">请先生成 Token（第 5 步）</div>
           </div>
         </div>
       </div>
@@ -284,8 +322,18 @@ async function installPlugin(name) {
       ElMessage.success(data.message || '安装成功')
       installLog.value.push({ type: 'success', text: `[完成] ${name} 安装成功` })
       if (data.output) {
+        const noise = [
+          'Config warnings', 'plugin id mismatch', 'duplicate plugin id',
+          'plugins.allow is empty', 'plugins.entries.', 'plugin already exists',
+          'suspicious code pattern', 'WARNING:', 'dangerous code', 'child_process',
+          'credential harvesting', 'EPERM', 'operation not permitted', 'failed to extract',
+          'Extracting ', 'Installing to ', 'Installing plugin dep', 'Installed plugin:',
+          'Restart the gateway', 'entry hints', 'may be overridden',
+          'Shell command execution', 'Environment variable access',
+          '+---', '| |',
+        ]
         const useful = data.output.split('\n')
-          .filter(l => !l.includes('Config warnings') && !l.includes('plugin id mismatch') && !l.includes('duplicate plugin id') && !l.includes('plugins.allow is empty') && !l.includes('plugins.entries.') && !l.includes('plugin already exists') && !l.includes('suspicious code pattern') && l.trim())
+          .filter(l => l.trim() && !noise.some(k => l.includes(k)))
           .join('\n').trim()
         if (useful) installLog.value.push({ type: 'info', text: useful })
       }
@@ -307,19 +355,30 @@ const wxExpanded = ref(true)
 const wxBusy = ref('')
 const wxConfigApplied = ref(false)
 
-const wx = ref({ installed: false, running: false, version: '', port: '1238', token: '', adminKey: '' })
-const wxEnv = ref({ PORT: '1238', ADMIN_KEY: '99999', REDIS_HOST: '127.0.0.1', REDIS_PORT: '6379', MYSQL_CONNECT_STR: '' })
+const wx = ref({ installed: false, running: false, version: '', port: '1238', token: '', adminKey: '', redis: { installed: false, running: false, host: '127.0.0.1', port: '6379', pass: '' } })
+const wxEnv = ref({ PORT: '1238', ADMIN_KEY: '99999' })
+const wxMysql = ref({ host: '127.0.0.1', port: '3306', user: 'root', password: '', database: 'weixin' })
+
+const wxMysqlDsn = computed(() => {
+  const m = wxMysql.value
+  if (!m.host || !m.user) return ''
+  return `${m.user}:${m.password}@tcp(${m.host}:${m.port || '3306'})/${m.database}?charset=utf8mb4&parseTime=true&loc=Local`
+})
+const wxMysqlConfigured = computed(() => wxMysql.value.host && wxMysql.value.user && wxMysql.value.database)
 
 const wxStep = computed(() => {
-  if (wx.value.token) return 5
-  if (wx.value.running) return 4
-  if (wx.value.installed) return 3
+  if (wx.value.token) return 6
+  if (wx.value.running) return 5
+  if (wxMysqlConfigured.value) return 4
+  if (wx.value.redis.running) return 3
+  if (wx.value.installed) return 2
   return 1
 })
 const wxDoneCount = computed(() => {
   let n = 0
   if (wx.value.installed) n++
-  if (wx.value.installed) n++ // env 默认已有
+  if (wx.value.redis.running) n++
+  if (wxMysqlConfigured.value) n++
   if (wx.value.running) n++
   if (wx.value.token) n++
   if (wxConfigApplied.value && isInstalled('@icesword760/openclaw-wechat')) n++
@@ -339,9 +398,22 @@ async function wxLoadStatus() {
     wx.value.adminKey = data.adminKey
     wxEnv.value.PORT = data.envConfig?.PORT || '1238'
     wxEnv.value.ADMIN_KEY = data.envConfig?.ADMIN_KEY || '99999'
-    wxEnv.value.REDIS_HOST = data.envConfig?.REDIS_HOST || '127.0.0.1'
-    wxEnv.value.REDIS_PORT = data.envConfig?.REDIS_PORT || '6379'
-    wxEnv.value.MYSQL_CONNECT_STR = data.envConfig?.MYSQL_CONNECT_STR || ''
+    // Redis state
+    if (data.redis) {
+      wx.value.redis.installed = data.redis.installed
+      wx.value.redis.running = data.redis.running
+      wx.value.redis.host = data.redis.host || '127.0.0.1'
+      wx.value.redis.port = data.redis.port || '6379'
+      wx.value.redis.pass = data.redis.pass || ''
+    }
+    // MySQL parsed fields
+    if (data.mysql) {
+      if (data.mysql.host) wxMysql.value.host = data.mysql.host
+      if (data.mysql.port) wxMysql.value.port = data.mysql.port
+      if (data.mysql.user) wxMysql.value.user = data.mysql.user
+      if (data.mysql.password !== undefined) wxMysql.value.password = data.mysql.password
+      if (data.mysql.database) wxMysql.value.database = data.mysql.database
+    }
   } catch {}
 }
 
@@ -357,6 +429,54 @@ async function wxDownload() {
       ElMessage.error(data.message)
     }
   } catch (e) { ElMessage.error('下载失败: ' + e.message) }
+  finally { wxBusy.value = '' }
+}
+
+async function wxRedisDownload() {
+  wxBusy.value = 'redis-dl'
+  try {
+    const res = await fetch('/api/wechatpadpro/redis/download', { method: 'POST' })
+    const data = await res.json()
+    if (data.success) { ElMessage.success(data.message); await wxLoadStatus() }
+    else ElMessage.error(data.message)
+  } catch (e) { ElMessage.error('Redis 安装失败: ' + e.message) }
+  finally { wxBusy.value = '' }
+}
+
+async function wxRedisStart() {
+  wxBusy.value = 'redis-start'
+  try {
+    const res = await fetch('/api/wechatpadpro/redis/start', { method: 'POST' })
+    const data = await res.json()
+    if (data.success) { ElMessage.success(data.message); await wxLoadStatus() }
+    else ElMessage.error(data.message)
+  } catch (e) { ElMessage.error('Redis 启动失败: ' + e.message) }
+  finally { wxBusy.value = '' }
+}
+
+async function wxRedisStop() {
+  wxBusy.value = 'redis-stop'
+  try {
+    const res = await fetch('/api/wechatpadpro/redis/stop', { method: 'POST' })
+    const data = await res.json()
+    if (data.success) { ElMessage.success(data.message); await wxLoadStatus() }
+    else ElMessage.error(data.message)
+  } catch (e) { ElMessage.error('Redis 停止失败: ' + e.message) }
+  finally { wxBusy.value = '' }
+}
+
+async function wxSaveMysql() {
+  wxBusy.value = 'mysql'
+  try {
+    const res = await fetch('/api/wechatpadpro/mysql/build-dsn', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(wxMysql.value)
+    })
+    const data = await res.json()
+    if (data.success) { ElMessage.success(data.message); await wxLoadStatus() }
+    else ElMessage.error(data.message)
+  } catch (e) { ElMessage.error('MySQL 配置保存失败: ' + e.message) }
   finally { wxBusy.value = '' }
 }
 
@@ -518,9 +638,14 @@ onActivated(() => { loadAll() })
 .env-row { display: flex; align-items: center; gap: 8px; }
 .env-row label { font-size: 12px; color: #8b8fa3; white-space: nowrap; min-width: 70px; }
 .env-input { width: 160px; }
+.env-input-sm { width: 100px; }
 .env-input-wide { width: 380px; }
 :deep(.env-input .el-input__wrapper) { background: rgba(255,255,255,0.04) !important; border: 1px solid rgba(255,255,255,0.08) !important; box-shadow: none !important; border-radius: 6px !important; }
 :deep(.env-input .el-input__inner) { color: #d0d4e0 !important; font-size: 12px; }
+
+.dsn-preview { margin: 8px 0; padding: 8px 12px; background: rgba(0,0,0,0.25); border-radius: 8px; font-size: 11px; line-height: 1.6; word-break: break-all; }
+.dsn-preview .dsn-label { color: #6b7280; }
+.dsn-preview code { color: #8b8fa3; font-family: 'Fira Code', 'Consolas', monospace; }
 
 .wizard-done { margin-top: 10px; padding: 10px 14px; background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.15); border-radius: 10px; color: #22c55e; font-size: 13px; font-weight: 600; }
 </style>

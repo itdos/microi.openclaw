@@ -1,6 +1,6 @@
 /**
  * WeChatPadPro 一键配置管理
- * 下载、配置、启动 WeChatPadPro 服务 + 自动写入 OpenClaw 微信通道配置
+ * 下载、配置、启动 WeChatPadPro 服务 + Redis 自动安装 + 自动写入 OpenClaw 微信通道配置
  */
 const express = require('express')
 const router = express.Router()
@@ -9,11 +9,13 @@ const path = require('path')
 const os = require('os')
 const { spawn } = require('child_process')
 const axios = require('axios')
-const { USER_DATA_DIR, OPENCLAW_HOME, downloadFile, extractZip } = require('../utils')
+const { USER_DATA_DIR, OPENCLAW_HOME, downloadFile, extractZip, execAsync } = require('../utils')
 const { readAppConfig, saveAppConfig } = require('../app-config')
 
 /** WeChatPadPro 安装目录 */
 const PADPRO_DIR = path.join(USER_DATA_DIR, 'tools', 'wechatpadpro')
+/** 便携版 Redis 安装目录 */
+const REDIS_DIR = path.join(USER_DATA_DIR, 'tools', 'redis')
 
 /** 查找目录内的 WeChatPadPro 可执行文件 */
 function findExe(dir) {
@@ -77,6 +79,48 @@ function updateEnvFile(filePath, updates) {
   return true
 }
 
+// ---------- Redis 管理 ----------
+
+/** 查找 Redis 可执行文件 */
+function findRedisExe(dir) {
+  if (!fs.existsSync(dir)) return null
+  // 可能在根目录或子目录中
+  const check = (d) => {
+    const p = path.join(d, 'redis-server.exe')
+    return fs.existsSync(p) ? p : null
+  }
+  const direct = check(dir)
+  if (direct) return direct
+  try {
+    for (const name of fs.readdirSync(dir)) {
+      const full = path.join(dir, name)
+      if (fs.statSync(full).isDirectory()) {
+        const found = check(full)
+        if (found) return found
+      }
+    }
+  } catch { /* ignore */ }
+  return null
+}
+
+let redisProcess = null
+
+/** 检查 Redis 是否在运行 */
+async function isRedisRunning(host, port) {
+  try {
+    // 尝试用 TCP 连接检测
+    const net = require('net')
+    return new Promise((resolve) => {
+      const sock = new net.Socket()
+      sock.setTimeout(1500)
+      sock.on('connect', () => { sock.destroy(); resolve(true) })
+      sock.on('timeout', () => { sock.destroy(); resolve(false) })
+      sock.on('error', () => { sock.destroy(); resolve(false) })
+      sock.connect(parseInt(port) || 6379, host || '127.0.0.1')
+    })
+  } catch { return false }
+}
+
 // ---------- 进程管理 ----------
 
 let padProProcess = null
@@ -125,6 +169,15 @@ router.get('/status', async (req, res) => {
   const appCfg = readAppConfig()
   const wechatCfg = appCfg.wechatPadPro || {}
 
+  // Redis 状态
+  const redisExe = findRedisExe(REDIS_DIR)
+  const redisHost = envConfig.REDIS_HOST || '127.0.0.1'
+  const redisPort = envConfig.REDIS_PORT || '6379'
+  const redisRunning = await isRedisRunning(redisHost, redisPort)
+
+  // MySQL 分解字段（从 Go DSN 解析）
+  const mysql = parseMysqlDsn(envConfig.MYSQL_CONNECT_STR || '')
+
   res.json({
     installed,
     exePath: exe,
@@ -135,11 +188,20 @@ router.get('/status', async (req, res) => {
     adminKey: envConfig.ADMIN_KEY || '',
     token: wechatCfg.token || '',
     serverUrl: `http://127.0.0.1:${envConfig.PORT || '1238'}`,
+    redis: {
+      installed: !!redisExe,
+      running: redisRunning,
+      host: redisHost,
+      port: redisPort,
+      pass: envConfig.REDIS_PASS || ''
+    },
+    mysql,
     envConfig: {
       PORT: envConfig.PORT || '1238',
       ADMIN_KEY: envConfig.ADMIN_KEY || '99999',
-      REDIS_HOST: envConfig.REDIS_HOST || '127.0.0.1',
-      REDIS_PORT: envConfig.REDIS_PORT || '6379',
+      REDIS_HOST: redisHost,
+      REDIS_PORT: redisPort,
+      REDIS_PASS: envConfig.REDIS_PASS || '',
       MYSQL_CONNECT_STR: envConfig.MYSQL_CONNECT_STR || ''
     }
   })
@@ -185,6 +247,165 @@ router.post('/download', async (req, res) => {
   }
 })
 
+// ---------- MySQL DSN 工具 ----------
+
+/** 解析 Go MySQL DSN 为友好字段：user:pass@tcp(host:port)/db?params → { host, port, user, password, database } */
+function parseMysqlDsn(dsn) {
+  const result = { host: '', port: '3306', user: '', password: '', database: '' }
+  if (!dsn) return result
+  // 格式: user:pass@tcp(host:port)/db?...
+  const m = dsn.match(/^([^:]*):([^@]*)@tcp\(([^:)]+):?(\d*)\)\/([^?]*)/)
+  if (m) {
+    result.user = m[1] || ''
+    result.password = m[2] || ''
+    result.host = m[3] || ''
+    result.port = m[4] || '3306'
+    result.database = m[5] || ''
+  }
+  return result
+}
+
+/** 从友好字段构建 Go MySQL DSN */
+function buildMysqlDsn({ host, port, user, password, database }) {
+  return `${user || 'root'}:${password || ''}@tcp(${host || '127.0.0.1'}:${port || '3306'})/${database || 'weixin'}?charset=utf8mb4&parseTime=true&loc=Local`
+}
+
+// ---------- Redis 路由 ----------
+
+// POST /api/wechatpadpro/redis/download - 下载便携版 Redis
+router.post('/redis/download', async (req, res) => {
+  const existing = findRedisExe(REDIS_DIR)
+  if (existing) {
+    return res.json({ success: true, message: 'Redis 已安装', exePath: existing })
+  }
+
+  const appCfg = readAppConfig()
+  const cdnBase = (appCfg.download?.cdnBaseUrl || 'https://static.itdos.com/openclaw').replace(/\/+$/, '')
+  const zipUrl = `${cdnBase}/tools/redis/windows-amd64.zip`
+  const tmpZip = path.join(os.tmpdir(), 'redis-portable-download.zip')
+
+  try {
+    if (global.broadcastOutput) global.broadcastOutput('[Redis] 正在从 CDN 下载便携版 Redis...')
+    if (global.broadcastOutput) global.broadcastOutput(`[Redis] ${zipUrl}`)
+
+    await downloadFile(zipUrl, tmpZip, (pct) => {
+      if (global.broadcastOutput) global.broadcastOutput(`[Redis] 下载进度: ${pct}%`)
+    })
+
+    if (global.broadcastOutput) global.broadcastOutput('[Redis] 下载完成，正在解压...')
+    fs.mkdirSync(REDIS_DIR, { recursive: true })
+    await extractZip(tmpZip, REDIS_DIR)
+    try { fs.unlinkSync(tmpZip) } catch {}
+
+    const newExe = findRedisExe(REDIS_DIR)
+    if (!newExe) {
+      return res.json({ success: false, message: '解压完成但未找到 redis-server.exe' })
+    }
+    if (global.broadcastOutput) global.broadcastOutput('[Redis] 安装完成')
+    res.json({ success: true, message: 'Redis 安装完成', exePath: newExe })
+  } catch (e) {
+    try { fs.unlinkSync(tmpZip) } catch {}
+    if (global.broadcastOutput) global.broadcastOutput(`[Redis] 下载失败: ${e.message}`)
+    res.json({ success: false, message: `下载失败: ${e.message}` })
+  }
+})
+
+// POST /api/wechatpadpro/redis/start - 启动 Redis
+router.post('/redis/start', async (req, res) => {
+  const envConfig = parseEnvFile(getEnvFilePath())
+  const redisPort = envConfig.REDIS_PORT || '6379'
+  const running = await isRedisRunning('127.0.0.1', redisPort)
+  if (running) {
+    return res.json({ success: true, message: `Redis 已在端口 ${redisPort} 运行` })
+  }
+
+  const redisExe = findRedisExe(REDIS_DIR)
+  if (!redisExe) {
+    return res.json({ success: false, message: '未找到 Redis，请先下载' })
+  }
+
+  try {
+    const args = ['--port', redisPort, '--daemonize', 'no', '--save', '60', '1']
+    redisProcess = spawn(redisExe, args, {
+      cwd: path.dirname(redisExe),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: false,
+      shell: false
+    })
+    redisProcess.stdout.on('data', (d) => {
+      if (global.broadcastOutput) global.broadcastOutput(`[Redis] ${d.toString().trim()}`)
+    })
+    redisProcess.stderr.on('data', (d) => {
+      if (global.broadcastOutput) global.broadcastOutput(`[Redis:ERR] ${d.toString().trim()}`)
+    })
+    redisProcess.on('close', (code) => {
+      if (global.broadcastOutput) global.broadcastOutput(`[Redis] 进程已退出 (code=${code})`)
+      redisProcess = null
+    })
+    redisProcess.on('error', (err) => {
+      if (global.broadcastOutput) global.broadcastOutput(`[Redis] 启动错误: ${err.message}`)
+      redisProcess = null
+    })
+
+    // 等待 Redis 就绪
+    let ready = false
+    for (let i = 0; i < 20; i++) {
+      await new Promise(r => setTimeout(r, 300))
+      if (await isRedisRunning('127.0.0.1', redisPort)) { ready = true; break }
+    }
+
+    // 自动回填 .env
+    const envFile = getEnvFilePath()
+    if (fs.existsSync(envFile)) {
+      updateEnvFile(envFile, { REDIS_HOST: '127.0.0.1', REDIS_PORT: redisPort, REDIS_PASS: '' })
+    }
+
+    if (ready) {
+      if (global.broadcastOutput) global.broadcastOutput(`[Redis] 已启动，端口 ${redisPort}`)
+      res.json({ success: true, message: `Redis 已启动 (端口 ${redisPort})` })
+    } else {
+      res.json({ success: true, message: '进程已启动，可能尚未就绪' })
+    }
+  } catch (e) {
+    res.json({ success: false, message: `启动失败: ${e.message}` })
+  }
+})
+
+// POST /api/wechatpadpro/redis/stop - 停止 Redis
+router.post('/redis/stop', async (req, res) => {
+  if (redisProcess && !redisProcess.killed) {
+    try {
+      if (os.platform() === 'win32') {
+        try { await execAsync(`taskkill /PID ${redisProcess.pid} /T /F`, { timeout: 5000 }) } catch {}
+      } else {
+        redisProcess.kill('SIGTERM')
+      }
+      redisProcess = null
+      if (global.broadcastOutput) global.broadcastOutput('[Redis] 已停止')
+      return res.json({ success: true, message: 'Redis 已停止' })
+    } catch (e) {
+      return res.json({ success: false, message: `停止失败: ${e.message}` })
+    }
+  }
+  res.json({ success: true, message: 'Redis 未在运行' })
+})
+
+// ---------- MySQL DSN 路由 ----------
+
+// POST /api/wechatpadpro/mysql/build-dsn - 从友好字段构建 Go DSN 并写入 .env
+router.post('/mysql/build-dsn', (req, res) => {
+  const { host, port, user, password, database } = req.body
+  if (!host || !user || !database) {
+    return res.json({ success: false, message: '请填写主机、用户名和数据库名' })
+  }
+  const dsn = buildMysqlDsn({ host, port, user, password, database })
+  const envFile = getEnvFilePath()
+  if (fs.existsSync(envFile)) {
+    updateEnvFile(envFile, { MYSQL_CONNECT_STR: dsn })
+  }
+  res.json({ success: true, dsn, message: 'MySQL 连接已保存' })
+})
+
 // GET /api/wechatpadpro/env - 读取 .env 配置
 router.get('/env', (req, res) => {
   const envFile = getEnvFilePath()
@@ -199,7 +420,7 @@ router.post('/env', (req, res) => {
     return res.json({ success: false, message: '缺少 updates 参数' })
   }
   // 安全校验：只允许修改白名单内的配置项
-  const ALLOWED_KEYS = ['PORT', 'ADMIN_KEY', 'REDIS_HOST', 'REDIS_PORT', 'REDIS_PASS', 'MYSQL_CONNECT_STR', 'DEBUG', 'HOST']
+  const ALLOWED_KEYS = ['PORT', 'ADMIN_KEY', 'REDIS_HOST', 'REDIS_PORT', 'REDIS_PASS', 'REDIS_DB', 'MYSQL_CONNECT_STR', 'DEBUG', 'HOST']
   const safeUpdates = {}
   for (const [k, v] of Object.entries(updates)) {
     if (ALLOWED_KEYS.includes(k) && typeof v === 'string') {
@@ -304,23 +525,22 @@ router.post('/gen-token', async (req, res) => {
   const adminKey = envConfig.ADMIN_KEY || '99999'
   const days = req.body.days || 365
 
-  const apiUrl = `http://127.0.0.1:${port}/login/GenAuthKey2`
+  const apiUrl = `http://127.0.0.1:${port}/admin/GenAuthKey1`
 
   try {
-    const resp = await axios.get(apiUrl, {
-      params: { key: adminKey, count: 1, days },
-      timeout: 5000
+    const resp = await axios.post(apiUrl, { Count: 1, Days: days }, {
+      params: { key: adminKey },
+      timeout: 10000
     })
-    // 响应中提取 token
+    // 响应中提取 token — 实际响应格式: { Code: 200, Data: { authKeys: ['xxx'] }, Text: '...' }
     const data = resp.data
     let token = ''
-    if (typeof data === 'string') {
+    if (data && data.Data && data.Data.authKeys && data.Data.authKeys.length) {
+      token = data.Data.authKeys[0]
+    } else if (typeof data === 'string') {
       token = data.trim()
     } else if (data && data.data) {
-      // 可能返回 { code: 0, data: ['token_xxx'] } 或 { data: 'token_xxx' }
       token = Array.isArray(data.data) ? data.data[0] : String(data.data)
-    } else if (data && data.token) {
-      token = data.token
     } else {
       token = JSON.stringify(data)
     }
@@ -391,6 +611,9 @@ router.post('/apply-config', (req, res) => {
 process.on('exit', () => {
   if (padProProcess && !padProProcess.killed) {
     try { padProProcess.kill() } catch {}
+  }
+  if (redisProcess && !redisProcess.killed) {
+    try { redisProcess.kill() } catch {}
   }
 })
 

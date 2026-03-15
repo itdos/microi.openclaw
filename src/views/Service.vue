@@ -60,15 +60,21 @@
     <div class="section">
       <h3 class="section-title">📋 进程输出</h3>
       <div class="process-output" ref="outputRef">
-        <div v-for="(line, i) in processOutput" :key="i" :class="'output-line ' + classifyLine(line)">{{ line }}</div>
-        <div v-if="!processOutput.length" class="empty">服务未运行，暂无输出</div>
+        <template v-for="(line, i) in filteredOutput" :key="i">
+          <div v-if="line._qrUrl" class="output-qr">
+            <div class="qr-hint">📱 请用微信扫描二维码登录：</div>
+            <img :src="line._qrUrl" class="qr-img" alt="微信登录二维码" />
+          </div>
+          <div v-else :class="'output-line ' + classifyLine(line.text)">{{ line.text }}</div>
+        </template>
+        <div v-if="!filteredOutput.length" class="empty">服务未运行，暂无输出</div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onActivated, onDeactivated, onUnmounted, nextTick } from 'vue'
+import { ref, reactive, computed, onActivated, onDeactivated, onUnmounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 
 const serviceRunning = ref(false)
@@ -113,6 +119,46 @@ function classifyLine(line) {
   if (/\[启动\]/i.test(line)) return 'info-highlight'
   return 'info'
 }
+
+/** QR URL 正则 */
+const QR_URL_RE = /QR URL:\s*(https?:\/\/\S+)/
+/** 应过滤的噪音行 */
+const NOISE_PATTERNS = [
+  /^[\s|+o\-]+$/, // 纯 box-drawing 行
+  /^\[ERR\]\s*[-|+o]/, // [ERR] 开头的 box-drawing
+  /^\[\u6e05\u7406\]/, // [清理] 前缀行
+  /Config warnings/, /Doctor warnings/,
+  /plugins\.entries\./, /plugins\.allow is empty/,
+  /duplicate plugin id/, /plugin id mismatch/,
+  /may be overridden/, /entry hints/,
+  /[\u2580-\u259F]{3,}/, // Unicode block 字符（QR 码文本）
+  /^\[ERR\]\s*$/,
+]
+function isNoise(line) {
+  return NOISE_PATTERNS.some(re => re.test(line))
+}
+
+const filteredOutput = computed(() => {
+  const result = []
+  for (const raw of processOutput.value) {
+    // 多行消息拆开处理
+    const lines = raw.includes('\n') ? raw.split('\n') : [raw]
+    for (const line of lines) {
+      if (!line.trim()) continue
+      if (isNoise(line)) continue
+      const m = QR_URL_RE.exec(line)
+      if (m) {
+        // 渲染为二维码图片
+        result.push({ _qrUrl: m[1] })
+        continue
+      }
+      if (/scan this QR code/i.test(line)) continue // 跳过文字提示，图片已替代
+      if (/waiting for QR code scan/i.test(line)) continue
+      result.push({ text: line })
+    }
+  }
+  return result
+})
 
 async function loadStatus() {
   try {
@@ -243,11 +289,14 @@ onUnmounted(() => {
 .metric-big-val { font-size: 28px; font-weight: 800; color: #f0f0f5; }
 
 .process-output { background: rgba(0,0,0,0.3); border-radius: 10px; padding: 14px; max-height: 350px; overflow-y: auto; font-family: 'Fira Code', 'Consolas', monospace; font-size: 12px; }
-.output-line { padding: 1px 0; color: #8b8fa3; }
+.output-line { padding: 1px 0; color: #8b8fa3; white-space: pre-wrap; word-break: break-all; }
 .output-line.error { color: #ef4444; }
 .output-line.warning { color: #f59e0b; }
 .output-line.success { color: #22c55e; }
 .output-line.info-highlight { color: #60a5fa; }
+.output-qr { padding: 12px 0; }
+.qr-hint { color: #22c55e; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.qr-img { width: 200px; height: 200px; border-radius: 8px; border: 2px solid rgba(34,197,94,0.3); background: #fff; }
 .empty { text-align: center; padding: 20px; color: #4b5563; }
 
 .exit-alert { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25); border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; }
