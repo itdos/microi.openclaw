@@ -7,7 +7,6 @@ const routes = [
     redirect: '/chat',
     children: [
       { path: 'chat', name: 'chat', component: () => import('@/views/Chat.vue'), meta: { title: 'AI 对话' } },
-      { path: 'home', name: 'home', component: () => import('@/views/Home.vue'), meta: { title: '主页' } },
       { path: 'environment', name: 'environment', component: () => import('@/views/Environment.vue'), meta: { title: '环境管理' } },
       { path: 'service', name: 'service', component: () => import('@/views/Service.vue'), meta: { title: '服务管理' } },
       { path: 'config', name: 'config', component: () => import('@/views/Config.vue'), meta: { title: '配置编辑' } },

@@ -43,7 +43,6 @@ let networkTimer = null
 
 const menus = [
   { path: '/chat', title: 'AI 对话', icon: 'ChatLineSquare' },
-  { path: '/home', title: '主页', icon: 'HomeFilled' },
   { path: '/environment', title: '环境管理', icon: 'Monitor' },
   { path: '/service', title: '服务管理', icon: 'VideoPlay' },
   { path: '/config', title: '配置编辑', icon: 'Setting' },

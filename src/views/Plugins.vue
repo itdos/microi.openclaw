@@ -234,7 +234,7 @@
       <h3 class="section-title">🔧 手动安装</h3>
       <div class="manual-install">
         <el-input v-model="manualPkg" class="manual-input" placeholder="输入包名，如 @icesword760/openclaw-wechat" />
-        <el-button class="btn-glow" :loading="installing === manualPkg" @click="installPlugin(manualPkg)" :disabled="!manualPkg.trim()">📥 安装</el-button>
+        <el-button class="btn-glow" :loading="!!manualPkg.trim() && installing === manualPkg" @click="installPlugin(manualPkg)" :disabled="!manualPkg.trim()">📥 安装</el-button>
       </div>
     </div>
 

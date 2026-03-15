@@ -101,7 +101,6 @@ async function installItem(item) {
   item.installing = true
   installOutput.value.push(`[INFO] 开始安装 ${item.name}...`)
   try {
-    // OpenClaw 安装需要下载73MB+解压320MB，给足超时
     const timeout = item.key === 'openclaw' ? 600000 : 300000
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeout)
@@ -112,17 +111,50 @@ async function installItem(item) {
       signal: controller.signal
     })
     clearTimeout(timer)
-    const data = await res.json()
-    if (data.success) {
-      installOutput.value.push(`[SUCCESS] ${item.name} 安装成功`)
-      item.status = 'installed'
-      item.version = data.version || ''
-      ElMessage.success(`${item.name} 安装成功`)
-    } else {
-      installOutput.value.push(`[ERROR] ${item.name} 安装失败: ${data.message}`)
-      ElMessage.error(`${item.name} 安装失败`)
+
+    // 流式读取安装进度
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let result = null
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop()
+      for (const line of lines) {
+        if (line.startsWith('RESULT:')) {
+          try { result = JSON.parse(line.slice(7)) } catch {}
+        } else if (line.startsWith('LOG:')) {
+          const msg = line.slice(4)
+          if (msg.includes('% |') && installOutput.value.length > 0 && installOutput.value[installOutput.value.length - 1].includes('% |')) {
+            installOutput.value[installOutput.value.length - 1] = msg
+          } else {
+            installOutput.value.push(msg)
+          }
+          scrollLog()
+        }
+      }
     }
-    if (data.output) installOutput.value.push(...data.output.split('\n'))
+    // 处理 buffer 中可能残留的最后一行
+    if (buffer.startsWith('RESULT:')) {
+      try { result = JSON.parse(buffer.slice(7)) } catch {}
+    }
+
+    if (result) {
+      if (result.success) {
+        installOutput.value.push(`[SUCCESS] ${item.name} 安装成功`)
+        item.status = 'installed'
+        item.version = result.version || ''
+        ElMessage.success(`${item.name} 安装成功`)
+      } else {
+        installOutput.value.push(`[ERROR] ${item.name} 安装失败: ${result.message}`)
+        ElMessage.error(`${item.name} 安装失败`)
+      }
+      if (result.output) installOutput.value.push(result.output)
+    }
   } catch (e) {
     const msg = e.name === 'AbortError' ? '安装超时，请重试' : e.message
     installOutput.value.push(`[ERROR] ${item.name}: ${msg}`)

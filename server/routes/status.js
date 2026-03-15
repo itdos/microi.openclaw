@@ -82,6 +82,7 @@ router.get('/', async (req, res) => {
     openclaw_running: processInfo.running,
     openclaw_pid: processInfo.pid,
     startTime: processInfo.startTime || null,
+    startupPhase: processInfo.startupPhase || null,
     uptime,
     nodeVersion,
     openclawVersion,

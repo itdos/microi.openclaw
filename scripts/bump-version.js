@@ -8,8 +8,12 @@ const path = require('path')
 const pkgPath = path.resolve(__dirname, '..', 'package.json')
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'))
 
-const parts = pkg.version.split('.')
-parts[2] = String(parseInt(parts[2], 10) + 1)
+const parts = pkg.version.split('.').map(Number)
+parts[2] += 1
+if (parts[2] > 9) {
+  parts[2] = 0
+  parts[1] += 1
+}
 pkg.version = parts.join('.')
 
 fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8')

@@ -86,9 +86,31 @@ router.get('/check', async (req, res) => {
   res.json(result)
 })
 
-// POST /api/env/install
+// POST /api/env/install （流式响应，实时推送下载/解压进度）
 router.post('/install', async (req, res) => {
   const { component } = req.body
+
+  // ─── 流式响应：实时推送安装进度到前端 ───
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+  res.setHeader('Cache-Control', 'no-cache')
+  res.setHeader('X-Accel-Buffering', 'no')
+  res.flushHeaders()
+
+  let _streamEnded = false
+  const _origBroadcast = global.broadcastLog
+  global.broadcastLog = (msg) => {
+    if (_origBroadcast) _origBroadcast(msg)
+    if (!_streamEnded) try { res.write('LOG:' + msg + '\n') } catch {}
+  }
+  res.json = (data) => {
+    if (_streamEnded) return
+    _streamEnded = true
+    global.broadcastLog = _origBroadcast
+    try {
+      res.write('RESULT:' + JSON.stringify(data) + '\n')
+      res.end()
+    } catch {}
+  }
 
   function extractError(err) {
     return err.stderr || (err.error && err.error.message) || err.message || '安装失败'
