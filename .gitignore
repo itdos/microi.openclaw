@@ -20,7 +20,7 @@ remote.config.json
 Thumbs.db
 package-lock.json
 
-# ·¢²¼°²×°°ü£¨Ìå»ý³¬´ó£¬²»ÄÉÈë°æ±¾¿ØÖÆ£©
+# ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ó£¬²ï¿½ï¿½ï¿½ï¿½ï¿½æ±¾ï¿½ï¿½ï¿½Æ£ï¿½
 release/*.exe
 release/*.dmg
 release/*.AppImage
@@ -30,3 +30,4 @@ release/*.zip
 release/*.tar.gz
 release/*.msi
 release/*.pkg
+release/*.7z
