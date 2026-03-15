@@ -69,10 +69,13 @@ function getBundledNpxPath() {
 
 /** 获取内置 Git 路径 */
 function getBundledGitPath() {
-  const p = os.platform() === 'win32'
-    ? path.join(BUNDLED_GIT_DIR, 'cmd', 'git.exe')
-    : null
-  return p && fs.existsSync(p) ? p : null
+  if (os.platform() === 'win32') {
+    const p = path.join(BUNDLED_GIT_DIR, 'cmd', 'git.exe')
+    return fs.existsSync(p) ? p : null
+  } else {
+    const p = path.join(BUNDLED_GIT_DIR, 'bin', 'git')
+    return fs.existsSync(p) ? p : null
+  }
 }
 
 /** 获取 Node.js 路径（内置 → 系统） */
@@ -119,9 +122,15 @@ async function getGitPath() {
 async function getPythonPath() {
   const bundled = getBundledPythonPath()
   if (bundled) return bundled
-  // Windows 上 python3 命令不一定存在，优先检测 python
-  if (await commandExists('python')) return 'python'
-  if (await commandExists('python3')) return 'python3'
+  if (os.platform() === 'win32') {
+    // Windows 上 python3 命令不一定存在，优先检测 python
+    if (await commandExists('python')) return 'python'
+    if (await commandExists('python3')) return 'python3'
+  } else {
+    // macOS / Linux 优先检测 python3
+    if (await commandExists('python3')) return 'python3'
+    if (await commandExists('python')) return 'python'
+  }
   return null
 }
 

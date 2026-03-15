@@ -10,7 +10,7 @@ const os = require('os')
 const {
   execAsync, getNodePath, getNpmPath, getGitPath, getPythonPath,
   checkNodeVersion, checkPythonVersion, checkOpenClawInstalled, getVersion, getBundledOpenClawCliPath,
-  downloadFile, extractZip,
+  downloadFile, extractZip, commandExists,
   USER_DATA_DIR, BUNDLED_NODE_DIR, BUNDLED_GIT_DIR, BUNDLED_PYTHON_DIR, BUNDLED_OPENCLAW_DIR
 } = require('../utils')
 const { readAppConfig } = require('../app-config')
@@ -21,6 +21,11 @@ const NODE_VER = '22.22.1'
 const NODE_WIN_URL = `https://nodejs.org/dist/v${NODE_VER}/node-v${NODE_VER}-win-x64.zip`
 const NODE_CDN_FILENAME = `node-v${NODE_VER}-win-x64.zip`
 
+// macOS Node.js 下载地址（根据架构自动选择）
+const MAC_ARCH = os.arch() === 'arm64' ? 'arm64' : 'x64'
+const NODE_MAC_URL = `https://nodejs.org/dist/v${NODE_VER}/node-v${NODE_VER}-darwin-${MAC_ARCH}.tar.gz`
+const NODE_MAC_CDN_FILENAME = `node-v${NODE_VER}-darwin-${MAC_ARCH}.tar.gz`
+
 const MINGIT_VER = '2.44.0'
 const MINGIT_URL = `https://github.com/git-for-windows/git/releases/download/v${MINGIT_VER}.windows.1/MinGit-${MINGIT_VER}-64-bit.zip`
 const MINGIT_CDN_FILENAME = `MinGit-${MINGIT_VER}-64-bit.zip`
@@ -28,6 +33,8 @@ const MINGIT_CDN_FILENAME = `MinGit-${MINGIT_VER}-64-bit.zip`
 const PYTHON_VER = '3.12.9'
 const PYTHON_WIN_URL = `https://www.python.org/ftp/python/${PYTHON_VER}/python-${PYTHON_VER}-embed-amd64.zip`
 const PYTHON_CDN_FILENAME = `python-${PYTHON_VER}-embed-amd64.zip`
+const PYTHON_MAC_URL = `https://www.python.org/ftp/python/${PYTHON_VER}/python-${PYTHON_VER}-macos11.pkg`
+const PYTHON_MAC_CDN_FILENAME = `python-${PYTHON_VER}-macos11.pkg`
 
 /** 获取 CDN 基础地址 */
 function getCdnBase() {
@@ -194,7 +201,65 @@ router.post('/install', async (req, res) => {
 
           output = `Node.js ${NODE_VER} 安装完成`
         } else if (os.platform() === 'darwin') {
-          return res.json({ success: false, message: '请安装 Node.js 22:\n1. brew install node@22\n2. 或 https://nodejs.org/en/download' })
+          // macOS：自动下载 Node.js tar.gz 并解压
+          const nodeBin = path.join(BUNDLED_NODE_DIR, 'bin', 'node')
+          if (fs.existsSync(nodeBin)) {
+            const bundledInfo = await checkNodeVersion(nodeBin)
+            if (bundledInfo.ok) {
+              return res.json({ success: true, output: 'Node.js 已安装', version: `v${bundledInfo.version}` })
+            }
+            broadcast(`[INFO] 内置 Node.js ${bundledInfo.version} 版本不足，重新下载 v${NODE_VER}...`)
+          }
+
+          broadcast(`[INFO] 正在下载 Node.js ${NODE_VER} for macOS ${MAC_ARCH}（约30MB）...`)
+          const tgzPath = path.join(USER_DATA_DIR, 'nodejs.tar.gz')
+
+          const cdnBase = getCdnBase()
+          const cdnUrl = `${cdnBase}/nodejs/${NODE_MAC_CDN_FILENAME}`
+          let downloaded = false
+
+          try {
+            broadcast(`[INFO] 尝试从 CDN 下载: ${cdnUrl}`)
+            await downloadFile(cdnUrl, tgzPath, (pct, speed, dl, total) => {
+              broadcast(`[INFO] 下载 Node.js: ${pct}% | ${dl}/${total} MB | ${speed}`)
+            })
+            downloaded = true
+          } catch (cdnErr) {
+            broadcast(`[WARN] CDN 下载失败，回退到 nodejs.org...`)
+          }
+
+          if (!downloaded) {
+            try {
+              broadcast(`[INFO] 从 nodejs.org 下载: ${NODE_MAC_URL}`)
+              await downloadFile(NODE_MAC_URL, tgzPath, (pct, speed, dl, total) => {
+                broadcast(`[INFO] 下载 Node.js: ${pct}% | ${dl}/${total} MB | ${speed}`)
+              })
+            } catch (dlErr) {
+              return res.json({ success: false, message: `Node.js 下载失败: ${dlErr.message}\n\n也可手动安装:\n1. brew install node@22\n2. 或 https://nodejs.org/en/download` })
+            }
+          }
+
+          broadcast('[INFO] 正在解压 Node.js...')
+          const tempDir = path.join(USER_DATA_DIR, 'nodejs_temp')
+          try {
+            fs.mkdirSync(tempDir, { recursive: true })
+            await execAsync(`tar -xzf "${tgzPath}" -C "${tempDir}"`, { timeout: 120000 })
+          } catch (exErr) {
+            return res.json({ success: false, message: `Node.js 解压失败: ${extractError(exErr)}` })
+          }
+          try { fs.unlinkSync(tgzPath) } catch {}
+
+          // tar.gz 内有一层子目录 node-vXX.XX.X-darwin-xxx/
+          const subDirs = fs.readdirSync(tempDir).filter(d => d.startsWith('node-'))
+          const sourceDir = subDirs.length > 0 ? path.join(tempDir, subDirs[0]) : tempDir
+
+          if (fs.existsSync(BUNDLED_NODE_DIR)) {
+            fs.rmSync(BUNDLED_NODE_DIR, { recursive: true, force: true })
+          }
+          fs.renameSync(sourceDir, BUNDLED_NODE_DIR)
+          try { fs.rmSync(tempDir, { recursive: true, force: true }) } catch {}
+
+          output = `Node.js ${NODE_VER} 安装完成`
         } else {
           return res.json({ success: false, message: '请安装 Node.js 22:\ncurl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -\nsudo apt install nodejs' })
         }
@@ -347,7 +412,29 @@ router.post('/install', async (req, res) => {
 
           output = `MinGit ${MINGIT_VER} 安装完成`
         } else if (os.platform() === 'darwin') {
-          return res.json({ success: false, message: '请运行: xcode-select --install' })
+          // macOS：尝试触发 Xcode Command Line Tools 安装
+          broadcast('[INFO] macOS 检测到未安装 Git')
+          broadcast('[INFO] 正在尝试触发 Xcode Command Line Tools 安装...')
+          try {
+            // 检查 xcode-select 是否可以触发安装
+            await execAsync('xcode-select -p', { timeout: 5000 })
+            // 如果上面没报错说明已有 xcode-select 路径，git 应已存在
+            // 再检测一次 git
+            if (await commandExists('git')) {
+              return res.json({ success: true, output: 'Git 已安装（Xcode Command Line Tools）', version: '' })
+            }
+          } catch {
+            // xcode-select -p 失败，说明未安装
+          }
+          // 尝试自动安装（会弹出系统对话框）
+          try {
+            await execAsync('xcode-select --install 2>&1 || true', { timeout: 10000 })
+            broadcast('[INFO] 已触发 Xcode Command Line Tools 安装对话框')
+            broadcast('[INFO] 请在弹出的系统对话框中点击"安装"，安装完成后重新检测')
+            return res.json({ success: false, message: '已触发 Xcode Command Line Tools 安装。\n请在弹出的系统对话框中点击"安装"，安装完成后点击重新检测。' })
+          } catch (err) {
+            return res.json({ success: false, message: '请手动运行: xcode-select --install\n或安装 Homebrew 后运行: brew install git' })
+          }
         } else {
           return res.json({ success: false, message: '请运行: sudo apt install git' })
         }
@@ -441,7 +528,76 @@ router.post('/install', async (req, res) => {
 
           output = `Python ${PYTHON_VER} 安装完成`
         } else if (os.platform() === 'darwin') {
-          return res.json({ success: false, message: '请安装 Python 3.10+:\n1. brew install python@3.12\n2. 或 https://www.python.org/downloads/' })
+          // macOS：自动下载 Python standalone 构建
+          const pyBin = path.join(BUNDLED_PYTHON_DIR, 'bin', 'python3')
+          if (fs.existsSync(pyBin)) {
+            const info = await checkPythonVersion(pyBin)
+            if (info.ok) {
+              return res.json({ success: true, output: `Python ${info.version} 已安装`, version: `v${info.version}` })
+            }
+          }
+
+          // 方案1：尝试下载 python.org 的 macOS pkg 并静默安装（需要权限）
+          // 方案2：使用 python-build-standalone 的 tar.gz
+          const pyStandaloneName = MAC_ARCH === 'arm64'
+            ? `cpython-${PYTHON_VER}+20250205-aarch64-apple-darwin-install_only_stripped.tar.gz`
+            : `cpython-${PYTHON_VER}+20250205-x86_64-apple-darwin-install_only_stripped.tar.gz`
+          const pyStandaloneUrl = `https://github.com/indygreg/python-build-standalone/releases/download/20250205/${pyStandaloneName}`
+          const cdnBase = getCdnBase()
+          const pyCdnUrl = `${cdnBase}/python/${pyStandaloneName}`
+
+          broadcast(`[INFO] 正在下载 Python ${PYTHON_VER} for macOS ${MAC_ARCH}...`)
+          const tgzPath = path.join(USER_DATA_DIR, 'python.tar.gz')
+          let downloaded = false
+
+          try {
+            broadcast(`[INFO] 尝试从 CDN 下载: ${pyCdnUrl}`)
+            await downloadFile(pyCdnUrl, tgzPath, (pct, speed, dl, total) => {
+              broadcast(`[INFO] 下载 Python: ${pct}% | ${dl}/${total} MB | ${speed}`)
+            })
+            downloaded = true
+          } catch (cdnErr) {
+            broadcast(`[WARN] CDN 下载失败，回退到 GitHub...`)
+          }
+
+          if (!downloaded) {
+            try {
+              broadcast(`[INFO] 从 GitHub 下载: ${pyStandaloneUrl}`)
+              await downloadFile(pyStandaloneUrl, tgzPath, (pct, speed, dl, total) => {
+                broadcast(`[INFO] 下载 Python: ${pct}% | ${dl}/${total} MB | ${speed}`)
+              })
+            } catch (dlErr) {
+              return res.json({ success: false, message: `Python 下载失败: ${dlErr.message}\n\n也可手动安装:\n1. brew install python@3.12\n2. 或 https://www.python.org/downloads/` })
+            }
+          }
+
+          broadcast('[INFO] 正在解压 Python...')
+          const tempDir = path.join(USER_DATA_DIR, 'python_temp')
+          try {
+            fs.mkdirSync(tempDir, { recursive: true })
+            await execAsync(`tar -xzf "${tgzPath}" -C "${tempDir}"`, { timeout: 120000 })
+          } catch (exErr) {
+            return res.json({ success: false, message: `Python 解压失败: ${extractError(exErr)}` })
+          }
+          try { fs.unlinkSync(tgzPath) } catch {}
+
+          // python-build-standalone 解压后目录结构: python/bin/python3, python/lib/...
+          const pythonSubDir = path.join(tempDir, 'python')
+          const sourceDir = fs.existsSync(pythonSubDir) ? pythonSubDir : tempDir
+
+          if (fs.existsSync(BUNDLED_PYTHON_DIR)) {
+            fs.rmSync(BUNDLED_PYTHON_DIR, { recursive: true, force: true })
+          }
+          fs.renameSync(sourceDir, BUNDLED_PYTHON_DIR)
+          try { fs.rmSync(tempDir, { recursive: true, force: true }) } catch {}
+
+          // 验证安装
+          if (fs.existsSync(path.join(BUNDLED_PYTHON_DIR, 'bin', 'python3'))) {
+            const info = await checkPythonVersion(path.join(BUNDLED_PYTHON_DIR, 'bin', 'python3'))
+            output = `Python ${info.version || PYTHON_VER} 安装完成`
+          } else {
+            return res.json({ success: false, message: 'Python 解压后未找到可执行文件，请手动安装:\n1. brew install python@3.12\n2. 或 https://www.python.org/downloads/' })
+          }
         } else {
           return res.json({ success: false, message: '请安装 Python 3.10+:\nsudo apt install python3 python3-pip' })
         }

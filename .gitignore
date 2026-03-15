@@ -32,3 +32,6 @@ release/*.msi
 release/*.pkg
 release/*.7z
 openclaw-bundle.tgz
+release/mac/
+release/mac-arm64/
+release/*.blockmap
