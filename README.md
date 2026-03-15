@@ -52,6 +52,7 @@
 <img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_063222_139.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/itdos/img/20260313/5.png" style="margin: 5px;" /> 
 <img src="https://static.itdos.com/itdos/img/20260313/6.png" style="margin: 5px;" /> 
+<img src="https://static.itdos.com/openclaw/preview/8.png" style="margin: 5px;" /> 
 
 ---
 
