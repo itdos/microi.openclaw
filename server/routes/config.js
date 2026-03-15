@@ -58,6 +58,14 @@ const PROVIDER_REGISTRY = {
     defaultModels: [
       { id: 'llama3.1', name: 'Llama 3.1', api: 'openai-completions', input: ['text'], contextWindow: 8192 }
     ]
+  },
+  minimaxi: {
+    baseUrl: 'https://api.minimaxi.com/v1',
+    api: 'openai-completions',
+    envKey: 'MINIMAXI_API_KEY',
+    defaultModels: [
+      { id: 'MiniMax-M2.5', name: 'MiniMax-M2.5', api: 'openai-completions', input: ['text'], contextWindow: 1000000 }
+    ]
   }
 }
 
@@ -74,7 +82,9 @@ function buildOpenClawConfig(appCfg) {
   if (!modelsToRegister.find(m => m.id === shortModel)) {
     modelsToRegister.push({ id: shortModel, name: shortModel, input: ['text'], contextWindow: 65536 })
   }
-  const providerEntry = { baseUrl, apiKey: appCfg.apiKey || '', models: modelsToRegister }
+    const apiKeys = appCfg.apiKeys || {}
+    const apiKey = apiKeys[provider] || appCfg.apiKey || ''
+    const providerEntry = { baseUrl, apiKey, models: modelsToRegister }
   if (registry.api) providerEntry.api = registry.api
   return {
     models: { providers: { [provider]: providerEntry } },
@@ -120,14 +130,23 @@ router.get('/', (req, res) => {
         const restored = buildOpenClawConfig(appCfg)
         fs.mkdirSync(OPENCLAW_HOME, { recursive: true })
         fs.writeFileSync(CONFIG_FILE, JSON.stringify(restored, null, 2), 'utf-8')
-        return res.json({ json: JSON.stringify(restored, null, 2), parsed: restored, isDefault: false, restored: true })
+        const apiKeys = appCfg.apiKeys || {}
+        if (appCfg.provider && appCfg.apiKey && !apiKeys[appCfg.provider]) apiKeys[appCfg.provider] = appCfg.apiKey
+        return res.json({ json: JSON.stringify(restored, null, 2), parsed: restored, isDefault: false, restored: true, apiKeys })
       }
-      return res.json({ json: JSON.stringify(DEEPSEEK_TEMPLATE, null, 2), parsed: DEEPSEEK_TEMPLATE, isDefault: true })
+      return res.json({ json: JSON.stringify(DEEPSEEK_TEMPLATE, null, 2), parsed: DEEPSEEK_TEMPLATE, isDefault: true, apiKeys: {} })
     }
     const content = fs.readFileSync(CONFIG_FILE, 'utf-8')
     let parsed = {}
     try { parsed = JSON.parse(content) || {} } catch { /* ignore */ }
-    res.json({ json: content, parsed, isDefault: false })
+    // 附加 per-provider apiKeys 供前端缓存
+    const appCfg = readAppConfig()
+    const apiKeys = appCfg.apiKeys || {}
+    // 兼容：如果 apiKeys 里没有当前 provider 但 appCfg.apiKey 有值，补进去
+    if (appCfg.provider && appCfg.apiKey && !apiKeys[appCfg.provider]) {
+      apiKeys[appCfg.provider] = appCfg.apiKey
+    }
+    res.json({ json: content, parsed, isDefault: false, apiKeys })
   } catch (e) {
     res.json({ json: '', parsed: {}, error: e.message })
   }
@@ -258,6 +277,15 @@ router.post('/', (req, res) => {
         if (config.baseUrl) appCfg.baseUrl = config.baseUrl
         if (config.gateway && config.gateway.port) appCfg.gatewayPort = config.gateway.port
         if (config.logLevel) appCfg.logLevel = config.logLevel
+        // per-provider API Key 存储
+        if (config.apiKeys && typeof config.apiKeys === 'object') {
+          appCfg.apiKeys = { ...(appCfg.apiKeys || {}), ...config.apiKeys }
+        }
+        // 同时把当前 provider 的 key 也写入 apiKeys
+        if (config.provider && config.apiKey) {
+          appCfg.apiKeys = appCfg.apiKeys || {}
+          appCfg.apiKeys[config.provider] = config.apiKey
+        }
         saveAppConfig(appCfg)
       } catch { /* 持久化失败不影响主流程 */ }
     }
@@ -274,39 +302,58 @@ router.get('/templates', (req, res) => {
   res.json({
     templates: [
       {
-        name: 'DeepSeek V3',
+        name: 'DeepSeek',
+        icon: '🔮',
         provider: 'deepseek',
         model: 'deepseek/deepseek-chat',
         baseUrl: 'https://api.deepseek.com/v1',
-        desc: '推荐 - 高性价比国产大模型'
+        desc: '高性价比国产大模型，推荐首选',
+        models: ['deepseek/deepseek-chat', 'deepseek/deepseek-reasoner']
       },
       {
-        name: '通义千问 (Qwen)',
+        name: 'MiniMax',
+        icon: '🌀',
+        provider: 'minimaxi',
+        model: 'minimaxi/MiniMax-M2.5',
+        baseUrl: 'https://api.minimaxi.com/v1',
+        desc: '海螺 AI，百万级上下文窗口',
+        models: ['minimaxi/MiniMax-M2.5']
+      },
+      {
+        name: '通义千问',
+        icon: '☁️',
         provider: 'qwen',
         model: 'qwen/qwen-plus',
         baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-        desc: '阿里云通义千问，需设置 DashScope API Key'
+        desc: '阿里云通义千问',
+        models: ['qwen/qwen-plus', 'qwen/qwen-max', 'qwen/qwen-turbo', 'qwen/qwen-long', 'qwen/qwq-plus']
       },
       {
-        name: 'OpenAI GPT-4o',
+        name: 'GPT-4o',
+        icon: '🧠',
         provider: 'openai',
         model: 'openai/gpt-4o',
         baseUrl: 'https://api.openai.com/v1',
-        desc: 'OpenAI GPT-4o'
+        desc: 'OpenAI 旗舰多模态模型',
+        models: ['openai/gpt-4o', 'openai/gpt-4o-mini', 'openai/gpt-4.1', 'openai/gpt-4.1-mini', 'openai/o3', 'openai/o4-mini']
       },
       {
-        name: 'Claude Opus',
+        name: 'Claude',
+        icon: '🎭',
         provider: 'anthropic',
         model: 'anthropic/claude-opus-4-6',
         baseUrl: 'https://api.anthropic.com/v1',
-        desc: 'Anthropic Claude'
+        desc: 'Anthropic Claude',
+        models: ['anthropic/claude-opus-4-6', 'anthropic/claude-sonnet-4-6', 'anthropic/claude-haiku-3-5']
       },
       {
-        name: 'Ollama 本地模型',
+        name: 'Ollama',
+        icon: '🦙',
         provider: 'ollama',
         model: 'ollama/llama3.1',
         baseUrl: 'http://localhost:11434/v1',
-        desc: '本地运行，完全离线，隐私安全'
+        desc: '本地离线运行，无需 API Key',
+        models: ['ollama/llama3.1', 'ollama/qwen2.5', 'ollama/deepseek-r1', 'ollama/gemma2', 'ollama/phi3', 'ollama/mistral']
       }
     ]
   })

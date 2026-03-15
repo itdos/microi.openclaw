@@ -35,6 +35,7 @@ const DEFAULT_CONFIG = {
   _version: CONFIG_VERSION,
   provider: 'deepseek',
   apiKey: '',
+  apiKeys: {},
   model: 'deepseek/deepseek-chat',
   baseUrl: 'https://api.deepseek.com/v1',
   gatewayPort: 18789,

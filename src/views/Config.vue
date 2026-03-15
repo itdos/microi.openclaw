@@ -21,23 +21,24 @@
     <div v-show="mode === 'visual'" class="visual-editor">
       <!-- 模型模板 -->
       <div class="config-section">
-        <h3 class="sec-title">🎯 快捷模板</h3>
+        <h3 class="sec-title">🎯 选择 AI 模型</h3>
+        <p class="sec-desc">点击切换模型厂商，各厂商的 API Key 会分别记忆</p>
         <div class="template-grid">
-          <div v-for="t in templates" :key="t.name" class="template-card" @click="applyTemplate(t)">
+          <div v-for="t in templates" :key="t.name" :class="['template-card', { selected: visual.provider === t.provider }]" @click="applyTemplate(t)">
             <span class="template-icon">{{ t.icon }}</span>
             <span class="template-name">{{ t.name }}</span>
+            <span class="template-check" v-if="visual.provider === t.provider">✓</span>
           </div>
         </div>
       </div>
 
       <div class="config-section">
-        <h3 class="sec-title">🤖 AI 模型配置</h3>
-        <div class="cfg-row"><span class="cfg-label">Provider</span><el-select v-model="visual.provider" class="cfg-input" placeholder="选择提供商">
-          <el-option label="DeepSeek" value="deepseek" /><el-option label="Qwen (通义千问)" value="qwen" /><el-option label="Ollama 本地" value="ollama" /><el-option label="OpenAI" value="openai" /><el-option label="Anthropic" value="anthropic" /><el-option label="自定义" value="custom" />
+        <h3 class="sec-title">🤖 {{ currentTemplateName }} 配置</h3>
+        <div class="cfg-row"><span class="cfg-label">API Key</span><el-input v-model="visual.apiKey" class="cfg-input" type="password" show-password :placeholder="visual.provider === 'ollama' ? '本地模型无需 API Key' : '填入 API Key'" @input="onApiKeyInput" /></div>
+        <div class="cfg-row"><span class="cfg-label">模型</span><el-select v-model="visual.model" class="cfg-input" filterable allow-create default-first-option placeholder="选择或输入模型名称">
+          <el-option v-for="m in modelOptions" :key="m" :label="m" :value="m" />
         </el-select></div>
-        <div class="cfg-row"><span class="cfg-label">API Key</span><el-input v-model="visual.apiKey" class="cfg-input" type="password" show-password placeholder="sk-..." /></div>
-        <div class="cfg-row"><span class="cfg-label">Model</span><el-input v-model="visual.model" class="cfg-input" placeholder="deepseek/deepseek-chat"><template #prepend v-if="visual.model && !visual.model.includes('/')">{{ visual.provider }}/</template></el-input><div class="cfg-hint" v-if="visual.model && !visual.model.includes('/')">⚠ 保存时将自动补全为 {{ visual.provider }}/{{ visual.model }}</div></div>
-        <div class="cfg-row"><span class="cfg-label">Base URL</span><el-input v-model="visual.baseUrl" class="cfg-input" placeholder="https://api.deepseek.com/v1" /></div>
+        <div class="cfg-row"><span class="cfg-label">API 地址</span><el-input v-model="visual.baseUrl" class="cfg-input" placeholder="https://api.deepseek.com/v1" /></div>
       </div>
 
       <div class="config-section">
@@ -65,20 +66,36 @@
 </template>
 
 <script setup>
-import { ref, reactive, onActivated } from 'vue'
+import { ref, reactive, computed, onActivated } from 'vue'
 import { ElMessage } from 'element-plus'
 
 const mode = ref('visual')
 const saving = ref(false)
 const jsonContent = ref('')
 const templates = ref([])
+/** 各厂商 API Key 缓存（provider → key） */
+const apiKeys = reactive({})
 const visual = reactive({ provider: 'deepseek', apiKey: '', model: 'deepseek/deepseek-chat', baseUrl: '', gatewayPort: 18789, logLevel: 'info', browserEnabled: false, browserPath: '', browserHeadless: false })
+
+const currentTemplateName = computed(() => {
+  const t = templates.value.find(t => t.provider === visual.provider)
+  return t ? t.name : visual.provider
+})
+
+const modelOptions = computed(() => {
+  const t = templates.value.find(t => t.provider === visual.provider)
+  return t?.models || []
+})
 
 async function loadConfig() {
   try {
     const res = await fetch('/api/config')
     const data = await res.json()
     if (data.json) jsonContent.value = data.json
+    // 加载 per-provider API Key 缓存
+    if (data.apiKeys) {
+      Object.assign(apiKeys, data.apiKeys)
+    }
     if (data.parsed) {
       const p = data.parsed
       // 从 agents.defaults.model.primary 提取 provider
@@ -92,11 +109,16 @@ async function loadConfig() {
         visual.apiKey = provCfg.apiKey || ''
         visual.baseUrl = provCfg.baseUrl || ''
       } else {
-        // 兼容旧配置：从 env.vars 读取
-        const envVars = p.env?.vars || {}
-        const provEnvMap = { deepseek: 'DEEPSEEK_API_KEY', openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', qwen: 'QWEN_PORTAL_API_KEY' }
-        visual.apiKey = envVars[provEnvMap[visual.provider]] || Object.values(envVars).find(v => typeof v === 'string' && v.startsWith('sk-')) || ''
+        visual.apiKey = ''
         visual.baseUrl = ''
+      }
+      // 把当前配置中读到的 key 写入缓存
+      if (visual.provider && visual.apiKey) {
+        apiKeys[visual.provider] = visual.apiKey
+      }
+      // 也把 per-provider 缓存的 key 同步给当前显示
+      if (!visual.apiKey && apiKeys[visual.provider]) {
+        visual.apiKey = apiKeys[visual.provider]
       }
       // model
       if (primaryModel) visual.model = primaryModel
@@ -123,10 +145,24 @@ async function loadTemplates() {
 }
 
 function applyTemplate(t) {
+  // 先保存当前 provider 的 API Key
+  if (visual.provider && visual.apiKey) {
+    apiKeys[visual.provider] = visual.apiKey
+  }
+  // 切换到新 provider
   visual.provider = t.provider || 'deepseek'
   visual.model = t.model || ''
   visual.baseUrl = t.baseUrl || ''
-  ElMessage.success(`已应用 ${t.name} 模板，请填写 API Key 后保存`)
+  // 从缓存读取该 provider 之前保存的 API Key
+  visual.apiKey = apiKeys[visual.provider] || ''
+  ElMessage.success(`已切换到 ${t.name}${visual.apiKey ? '' : '，请填写 API Key'}`)
+}
+
+/** 实时同步 API Key 到缓存 */
+function onApiKeyInput() {
+  if (visual.provider) {
+    apiKeys[visual.provider] = visual.apiKey
+  }
 }
 
 async function saveConfig() {
@@ -138,10 +174,15 @@ async function saveConfig() {
     if (mode.value === 'json') {
       body = { json: jsonContent.value }
     } else {
+      // 保存前先确保当前 key 同步到缓存
+      if (visual.provider && visual.apiKey) {
+        apiKeys[visual.provider] = visual.apiKey
+      }
       body = {
         config: {
           provider: visual.provider,
           apiKey: visual.apiKey,
+          apiKeys: { ...apiKeys },
           model: visual.model,
           baseUrl: visual.baseUrl,
           gateway: { port: visual.gatewayPort },
@@ -198,8 +239,10 @@ onActivated(() => { loadConfig(); loadTemplates() })
 :deep(.cfg-input .el-input__wrapper), :deep(.cfg-input .el-textarea__inner) { background: rgba(255,255,255,0.04) !important; border: 1px solid rgba(255,255,255,0.08) !important; box-shadow: none !important; border-radius: 8px !important; color: #d0d4e0 !important; }
 
 .template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-.template-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px; text-align: center; cursor: pointer; transition: all 0.2s; }
+.template-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px; text-align: center; cursor: pointer; transition: all 0.2s; position: relative; }
 .template-card:hover { border-color: rgba(249,115,22,0.3); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+.template-card.selected { border-color: rgba(249,115,22,0.6); background: rgba(249,115,22,0.08); box-shadow: 0 0 16px rgba(249,115,22,0.15); }
+.template-check { position: absolute; top: 6px; right: 8px; font-size: 12px; color: #f97316; font-weight: 700; }
 .template-icon { font-size: 24px; display: block; margin-bottom: 6px; }
 .template-name { font-size: 12px; color: #d0d4e0; font-weight: 600; }
 
