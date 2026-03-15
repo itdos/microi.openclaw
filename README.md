@@ -22,6 +22,8 @@
 
 无论你是技术小白还是资深开发者，打开即用 —— 零门槛搭建属于自己的私有 AI 智能助手，全程 **国内网络直连**，内置加速镜像，无需任何额外网络工具，一键完成 Node.js + OpenClaw + Git 全套环境安装，5 分钟内让 AI 为你工作。
 
+>* Gitee开源地址：[https://gitee.com/microi-net/microi.openclaw](https://gitee.com/microi-net/microi.openclaw)
+
 ### 为什么选择吾码小龙虾？
 
 | 痛点 | 吾码小龙虾怎么解决 |
