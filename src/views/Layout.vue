@@ -34,7 +34,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { HomeFilled, Monitor, Setting, Document, Connection, Link, ChatLineSquare, Box } from '@element-plus/icons-vue'
+import { HomeFilled, Monitor, Setting, Document, Connection, Link, ChatLineSquare, Box, InfoFilled } from '@element-plus/icons-vue'
 
 const serverRunning = ref(false)
 const networkInfo = ref({ lanIp: '', wanIp: '', port: '' })
@@ -49,7 +49,8 @@ const menus = [
   { path: '/config', title: '配置编辑', icon: 'Setting' },
   { path: '/plugins', title: '插件管理', icon: 'Box' },
   { path: '/logs', title: '实时日志', icon: 'Document' },
-  { path: '/remote', title: '远程连接', icon: 'Link' }
+  { path: '/remote', title: '远程连接', icon: 'Link' },
+  { path: '/about', title: '关于', icon: 'InfoFilled' }
 ]
 
 async function checkStatus() {

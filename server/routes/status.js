@@ -73,7 +73,12 @@ router.get('/', async (req, res) => {
   if (Date.now() - versionCache.lastCheck > VERSION_TTL) refreshVersions()
   const { nodeVersion, openclawVersion } = versionCache
 
+  // 应用版本
+  let appVersion = ''
+  try { appVersion = require('../../package.json').version } catch {}
+
   res.json({
+    version: appVersion,
     openclaw_running: processInfo.running,
     openclaw_pid: processInfo.pid,
     startTime: processInfo.startTime || null,

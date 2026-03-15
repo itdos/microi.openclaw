@@ -1,6 +1,6 @@
 {
   "name": "microi-openclaw",
-  "version": "1.0.7",
+  "version": "1.0.10",
   "description": "Microi.OpenClaw - Local management tool for OpenClaw",
   "author": "microi-net",
   "private": true,

@@ -137,13 +137,14 @@ async function checkPythonVersion(pythonPath) {
   } catch { return { version: '', major: 0, minor: 0, ok: false } }
 }
 
-/** 检测 Node.js 版本是否 ≥22 */
+/** 检测 Node.js 版本是否 ≥22.16.0（openclaw 要求） */
 async function checkNodeVersion(nodePath) {
   try {
     const { stdout } = await execAsync(`"${nodePath}" --version`)
     const ver = stdout.replace('v', '').trim()
-    const major = parseInt(ver.split('.')[0], 10)
-    return { version: ver, major, ok: major >= 22 }
+    const parts = ver.split('.').map(Number)
+    const ok = parts[0] > 22 || (parts[0] === 22 && parts[1] >= 16)
+    return { version: ver, major: parts[0], ok }
   } catch { return { version: '', major: 0, ok: false } }
 }
 

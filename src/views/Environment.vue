@@ -47,7 +47,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 
 const envItems = reactive([
-  { key: 'nodejs', name: 'Node.js 22+', desc: 'JavaScript 运行环境 (自动下载便携版)', icon: '🟢', status: 'checking', version: '', installing: false },
+  { key: 'nodejs', name: 'Node.js 22.16+', desc: 'JavaScript 运行环境 (自动下载便携版)', icon: '🟢', status: 'checking', version: '', installing: false },
   { key: 'npm', name: 'npm', desc: 'Node.js 包管理器 (随 Node.js 附带)', icon: '📦', status: 'checking', version: '', installing: false },
   { key: 'git', name: 'Git', desc: '版本控制工具 (自动下载 MinGit)', icon: '📂', status: 'checking', version: '', installing: false },
   { key: 'openclaw', name: 'OpenClaw CLI', desc: 'AI 助手网关 (自动下载安装)', icon: '🦞', status: 'checking', version: '', installing: false },
@@ -101,7 +101,17 @@ async function installItem(item) {
   item.installing = true
   installOutput.value.push(`[INFO] 开始安装 ${item.name}...`)
   try {
-    const res = await fetch('/api/env/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ component: item.key }) })
+    // OpenClaw 安装需要下载73MB+解压320MB，给足超时
+    const timeout = item.key === 'openclaw' ? 600000 : 300000
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeout)
+    const res = await fetch('/api/env/install', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ component: item.key }),
+      signal: controller.signal
+    })
+    clearTimeout(timer)
     const data = await res.json()
     if (data.success) {
       installOutput.value.push(`[SUCCESS] ${item.name} 安装成功`)
@@ -113,7 +123,10 @@ async function installItem(item) {
       ElMessage.error(`${item.name} 安装失败`)
     }
     if (data.output) installOutput.value.push(...data.output.split('\n'))
-  } catch (e) { installOutput.value.push(`[ERROR] 安装请求失败: ${e.message}`) }
+  } catch (e) {
+    const msg = e.name === 'AbortError' ? '安装超时，请重试' : e.message
+    installOutput.value.push(`[ERROR] ${item.name}: ${msg}`)
+  }
   finally { item.installing = false; scrollLog() }
 }
 

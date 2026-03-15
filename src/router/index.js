@@ -13,7 +13,8 @@ const routes = [
       { path: 'config', name: 'config', component: () => import('@/views/Config.vue'), meta: { title: '配置编辑' } },
       { path: 'plugins', name: 'plugins', component: () => import('@/views/Plugins.vue'), meta: { title: '插件管理' } },
       { path: 'logs', name: 'logs', component: () => import('@/views/Logs.vue'), meta: { title: '实时日志' } },
-      { path: 'remote', name: 'remote', component: () => import('@/views/Remote.vue'), meta: { title: '远程连接' } }
+      { path: 'remote', name: 'remote', component: () => import('@/views/Remote.vue'), meta: { title: '远程连接' } },
+      { path: 'about', name: 'about', component: () => import('@/views/About.vue'), meta: { title: '关于' } }
     ]
   }
 ]

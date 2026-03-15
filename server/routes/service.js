@@ -8,7 +8,7 @@ const { spawn, execSync } = require('child_process')
 const kill = require('tree-kill')
 const path = require('path')
 const net = require('net')
-const { getNodePath, getNpxPath, checkNodeVersion, BUNDLED_NODE_DIR, getBundledOpenClawCliPath } = require('../utils')
+const { getNodePath, getNpxPath, checkNodeVersion, BUNDLED_NODE_DIR, BUNDLED_GIT_DIR, getBundledOpenClawCliPath } = require('../utils')
 
 let openclawProcess = null
 let processStartTime = null
@@ -186,7 +186,7 @@ async function startService() {
   if (nodePath && nodePath !== 'node') {
     const info = await checkNodeVersion(nodePath)
     if (!info.ok) {
-      return { success: false, message: `Node.js 版本过低 (${info.version})，需要 ≥22。请在环境管理中安装 Node.js 22。` }
+      return { success: false, message: `Node.js 版本过低 (${info.version})，需要 ≥22.16。请在环境管理中重新安装 Node.js。` }
     }
   }
 
@@ -207,10 +207,9 @@ async function startService() {
   await cleanupStaleGateway(bundledCli, npxPath, nodePath)
 
   return new Promise((resolve) => {
-    // 构建 PATH 以确保内置 Node.js 优先
-    const envPath = BUNDLED_NODE_DIR
-      ? `${BUNDLED_NODE_DIR}${path.delimiter}${process.env.PATH}`
-      : process.env.PATH
+    // 构建 PATH 以确保内置 Node.js + Git 优先
+    const gitCmdDir = path.join(BUNDLED_GIT_DIR, 'cmd')
+    const envPath = [BUNDLED_NODE_DIR, gitCmdDir, process.env.PATH].filter(Boolean).join(path.delimiter)
 
     // 优先使用内置 (bundled) 的 openclaw CLI
     const nodePath2 = nodePath || 'node'

@@ -17,7 +17,7 @@ const { readAppConfig } = require('../app-config')
 const tar = require('tar')
 
 // ─── 下载地址 ───
-const NODE_VER = '22.14.0'
+const NODE_VER = '22.22.1'
 const NODE_WIN_URL = `https://nodejs.org/dist/v${NODE_VER}/node-v${NODE_VER}-win-x64.zip`
 const NODE_CDN_FILENAME = `node-v${NODE_VER}-win-x64.zip`
 
@@ -47,7 +47,7 @@ router.get('/check', async (req, res) => {
   const nodePath = await getNodePath()
   if (nodePath) {
     const info = await checkNodeVersion(nodePath)
-    result.nodejs = { installed: info.ok, version: info.ok ? `v${info.version}` : `v${info.version} (需要 ≥22)`, path: nodePath }
+    result.nodejs = { installed: info.ok, version: info.ok ? `v${info.version}` : `v${info.version} (需要 ≥22.16)`, path: nodePath }
   } else {
     result.nodejs = { installed: false }
   }
@@ -107,12 +107,19 @@ router.post('/install', async (req, res) => {
           if (info.ok) {
             return res.json({ success: true, output: `Node.js ${info.version} 已安装`, version: `v${info.version}` })
           }
+          // 版本不够，继续安装新版
+          broadcast(`[INFO] 当前 Node.js ${info.version} 版本过低，需要升级到 v${NODE_VER}...`)
         }
 
         if (os.platform() === 'win32') {
+          // 仅在版本满足时跳过；版本不够也重新安装
           const nodeExe = path.join(BUNDLED_NODE_DIR, 'node.exe')
           if (fs.existsSync(nodeExe)) {
-            return res.json({ success: true, output: 'Node.js 已安装', version: '' })
+            const bundledInfo = await checkNodeVersion(nodeExe)
+            if (bundledInfo.ok) {
+              return res.json({ success: true, output: 'Node.js 已安装', version: `v${bundledInfo.version}` })
+            }
+            broadcast(`[INFO] 内置 Node.js ${bundledInfo.version} 版本不足，重新下载 v${NODE_VER}...`)
           }
 
           broadcast(`[INFO] 正在下载 Node.js ${NODE_VER}（约30MB）...`)
@@ -221,18 +228,19 @@ router.post('/install', async (req, res) => {
 
         // 优先 CDN 安装（完整离线包，含 node_modules，解压即用）
         try {
-          broadcast(`[INFO] 正在从 CDN 下载 OpenClaw 离线包...`)
-          broadcast(`[INFO] 下载地址: ${OC_CDN_URL}`)
+          broadcast(`[INFO] 正在从 CDN 下载 OpenClaw 离线包（约73MB）...`)
+          broadcast(`[INFO] CDN 地址: ${OC_CDN_URL}`)
           const tgzPath = path.join(USER_DATA_DIR, 'openclaw-latest.tgz')
           await downloadFile(OC_CDN_URL, tgzPath, (pct, speed, dl, total) => {
             broadcast(`[INFO] 下载 OpenClaw: ${pct}% | ${dl}/${total} MB | ${speed}`)
           })
-          broadcast('[INFO] 正在解压 OpenClaw...')
+          broadcast('[INFO] 下载完成，正在解压（约320MB，请耐心等待）...')
           // 清理旧安装
           if (fs.existsSync(BUNDLED_OPENCLAW_DIR)) fs.rmSync(BUNDLED_OPENCLAW_DIR, { recursive: true, force: true })
           fs.mkdirSync(BUNDLED_OPENCLAW_DIR, { recursive: true })
           // tgz 内部结构: node_modules/openclaw/... → 直接解压到 BUNDLED_OPENCLAW_DIR
           await tar.extract({ file: tgzPath, cwd: BUNDLED_OPENCLAW_DIR })
+          broadcast('[INFO] 解压完成，正在验证...')
           try { fs.unlinkSync(tgzPath) } catch {}
           // 验证解压成功
           const cli = getBundledOpenClawCliPath()
@@ -246,8 +254,8 @@ router.post('/install', async (req, res) => {
         }
 
         // 回退：npm install -g（确保 git 在 PATH 中）
-        broadcast('[INFO] 未检测到内置 CLI，开始在线安装 OpenClaw...')
-        broadcast('[INFO] 已切换 npm registry 到 npmmirror，加速国内网络环境')
+        broadcast('[INFO] 开始在线安装 OpenClaw（npm install -g openclaw）...')
+        broadcast('[INFO] 已切换 npm registry 到 npmmirror 加速')
         try {
           const installEnv = {
             ...process.env,
@@ -255,12 +263,12 @@ router.post('/install', async (req, res) => {
             npm_config_registry: 'https://registry.npmmirror.com'
           }
           const { stdout } = await execAsync(`"${npmPath}" install -g openclaw@latest --registry=https://registry.npmmirror.com`, {
-            timeout: 300000,
+            timeout: 180000,
             env: installEnv
           })
           output = stdout || 'OpenClaw 安装完成'
         } catch (err) {
-          return res.json({ success: false, message: `OpenClaw 安装失败: ${extractError(err)}` })
+          return res.json({ success: false, message: `OpenClaw 安装失败: ${extractError(err)}\n\n建议检查:\n1. CDN 地址是否可达: ${OC_CDN_URL}\n2. 网络是否可访问 GitHub` })
         }
         break
       }
