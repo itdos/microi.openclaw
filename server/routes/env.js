@@ -8,18 +8,31 @@ const path = require('path')
 const fs = require('fs')
 const os = require('os')
 const {
-  execAsync, getNodePath, getNpmPath, getGitPath,
-  checkNodeVersion, checkOpenClawInstalled, getVersion, getBundledOpenClawCliPath,
+  execAsync, getNodePath, getNpmPath, getGitPath, getPythonPath,
+  checkNodeVersion, checkPythonVersion, checkOpenClawInstalled, getVersion, getBundledOpenClawCliPath,
   downloadFile, extractZip,
-  USER_DATA_DIR, BUNDLED_NODE_DIR, BUNDLED_GIT_DIR, BUNDLED_OPENCLAW_DIR
+  USER_DATA_DIR, BUNDLED_NODE_DIR, BUNDLED_GIT_DIR, BUNDLED_PYTHON_DIR, BUNDLED_OPENCLAW_DIR
 } = require('../utils')
 const { readAppConfig } = require('../app-config')
 
 // ─── 下载地址 ───
 const NODE_VER = '22.14.0'
 const NODE_WIN_URL = `https://nodejs.org/dist/v${NODE_VER}/node-v${NODE_VER}-win-x64.zip`
+const NODE_CDN_FILENAME = `node-v${NODE_VER}-win-x64.zip`
+
 const MINGIT_VER = '2.44.0'
 const MINGIT_URL = `https://github.com/git-for-windows/git/releases/download/v${MINGIT_VER}.windows.1/MinGit-${MINGIT_VER}-64-bit.zip`
+const MINGIT_CDN_FILENAME = `MinGit-${MINGIT_VER}-64-bit.zip`
+
+const PYTHON_VER = '3.12.9'
+const PYTHON_WIN_URL = `https://www.python.org/ftp/python/${PYTHON_VER}/python-${PYTHON_VER}-embed-amd64.zip`
+const PYTHON_CDN_FILENAME = `python-${PYTHON_VER}-embed-amd64.zip`
+
+/** 获取 CDN 基础地址 */
+function getCdnBase() {
+  const dlCfg = readAppConfig().download || {}
+  return (dlCfg.cdnBaseUrl || 'https://static.itdos.com/openclaw').replace(/\/+$/, '')
+}
 
 function broadcast(msg) {
   if (global.broadcastLog) global.broadcastLog(msg)
@@ -60,6 +73,15 @@ router.get('/check', async (req, res) => {
     result.git = { installed: false }
   }
 
+  // Python
+  const pyPath = await getPythonPath()
+  if (pyPath) {
+    const info = await checkPythonVersion(pyPath)
+    result.python = { installed: info.ok, version: info.ok ? `v${info.version}` : `v${info.version} (需要 ≥3.10)`, path: pyPath }
+  } else {
+    result.python = { installed: false }
+  }
+
   res.json(result)
 })
 
@@ -94,12 +116,31 @@ router.post('/install', async (req, res) => {
 
           broadcast(`[INFO] 正在下载 Node.js ${NODE_VER}（约30MB）...`)
           const zipPath = path.join(USER_DATA_DIR, 'nodejs.zip')
+
+          // 优先从 CDN 下载，失败则回退到 nodejs.org
+          const cdnBase = getCdnBase()
+          const cdnUrl = `${cdnBase}/nodejs/${NODE_CDN_FILENAME}`
+          let downloaded = false
+
           try {
-            await downloadFile(NODE_WIN_URL, zipPath, (pct) => {
-              broadcast(`[INFO] 下载 Node.js: ${pct}%`)
+            broadcast(`[INFO] 尝试从 CDN 下载: ${cdnUrl}`)
+            await downloadFile(cdnUrl, zipPath, (pct) => {
+              broadcast(`[INFO] 下载 Node.js (CDN): ${pct}%`)
             })
-          } catch (dlErr) {
-            return res.json({ success: false, message: `Node.js 下载失败: ${dlErr.message}` })
+            downloaded = true
+          } catch (cdnErr) {
+            broadcast(`[WARN] CDN 下载失败，回退到 nodejs.org...`)
+          }
+
+          if (!downloaded) {
+            try {
+              broadcast(`[INFO] 从 nodejs.org 下载: ${NODE_WIN_URL}`)
+              await downloadFile(NODE_WIN_URL, zipPath, (pct) => {
+                broadcast(`[INFO] 下载 Node.js: ${pct}%`)
+              })
+            } catch (dlErr) {
+              return res.json({ success: false, message: `Node.js 下载失败: ${dlErr.message}\n\n请手动下载 Node.js 并上传到 CDN:\n1. 下载: ${NODE_WIN_URL}\n2. 上传到: CDN目录/nodejs/${NODE_CDN_FILENAME}` })
+            }
           }
 
           broadcast('[INFO] 正在解压 Node.js...')
@@ -142,9 +183,8 @@ router.post('/install', async (req, res) => {
 
       // ────────── OpenClaw CLI ──────────
       case 'openclaw': {
-      // OpenClaw CDN URL
-        const dlCfg = readAppConfig().download || {}
-        const cdnBase = (dlCfg.cdnBaseUrl || 'https://static.itdos.com/openclaw').replace(/\/+$/, '')
+        // OpenClaw CDN URL
+        const cdnBase = getCdnBase()
         const OC_CDN_URL = `${cdnBase}/openclaw/latest.tgz`
 
         // 优先走内置 CLI（离线可用，无需翻墙）
@@ -163,28 +203,26 @@ router.post('/install', async (req, res) => {
           return res.json({ success: false, message: '请先安装 Node.js（npm 随 Node.js 一起安装）' })
         }
 
-        // 尝试 CDN 安装
-        if (dlCfg.source === 'cdn') {
-          try {
-            broadcast(`[INFO] 正在从 CDN 下载 OpenClaw...`)
-            broadcast(`[INFO] ${OC_CDN_URL}`)
-            const tgzPath = path.join(USER_DATA_DIR, 'openclaw-latest.tgz')
-            await downloadFile(OC_CDN_URL, tgzPath, (pct) => {
-              broadcast(`[INFO] 下载 OpenClaw: ${pct}%`)
-            })
-            broadcast('[INFO] 正在安装 OpenClaw（npm install --prefix）...')
-            fs.mkdirSync(BUNDLED_OPENCLAW_DIR, { recursive: true })
-            const installEnv = { ...process.env, PATH: `${path.dirname(npmPath)}${path.delimiter}${process.env.PATH}` }
-            const { stdout: installOut } = await execAsync(
-              `"${npmPath}" install --prefix "${BUNDLED_OPENCLAW_DIR}" "${tgzPath}"`,
-              { timeout: 180000, env: installEnv }
-            )
-            try { fs.unlinkSync(tgzPath) } catch {}
-            output = installOut || 'OpenClaw 安装完成（CDN）'
-            break
-          } catch (cdnErr) {
-            broadcast(`[WARN] CDN 安装失败: ${cdnErr.message}，回退到 npm 安装...`)
-          }
+        // 优先 CDN 安装
+        try {
+          broadcast(`[INFO] 正在从 CDN 下载 OpenClaw...`)
+          broadcast(`[INFO] ${OC_CDN_URL}`)
+          const tgzPath = path.join(USER_DATA_DIR, 'openclaw-latest.tgz')
+          await downloadFile(OC_CDN_URL, tgzPath, (pct) => {
+            broadcast(`[INFO] 下载 OpenClaw: ${pct}%`)
+          })
+          broadcast('[INFO] 正在安装 OpenClaw（npm install --prefix）...')
+          fs.mkdirSync(BUNDLED_OPENCLAW_DIR, { recursive: true })
+          const installEnv = { ...process.env, PATH: `${path.dirname(npmPath)}${path.delimiter}${process.env.PATH}` }
+          const { stdout: installOut } = await execAsync(
+            `"${npmPath}" install --prefix "${BUNDLED_OPENCLAW_DIR}" "${tgzPath}"`,
+            { timeout: 180000, env: installEnv }
+          )
+          try { fs.unlinkSync(tgzPath) } catch {}
+          output = installOut || 'OpenClaw 安装完成（CDN）'
+          break
+        } catch (cdnErr) {
+          broadcast(`[WARN] CDN 安装失败: ${cdnErr.message}，回退到 npm 安装...`)
         }
 
         // 修复 git SSH 问题：部分依赖使用 ssh://git@github.com，无 SSH Key 时会失败
@@ -231,12 +269,31 @@ router.post('/install', async (req, res) => {
 
           broadcast(`[INFO] 正在下载 MinGit ${MINGIT_VER}（约30MB）...`)
           const zipPath = path.join(USER_DATA_DIR, 'mingit.zip')
+
+          // 优先从 CDN 下载，失败则回退到 GitHub
+          const cdnBase = getCdnBase()
+          const cdnUrl = `${cdnBase}/git/${MINGIT_CDN_FILENAME}`
+          let downloaded = false
+
           try {
-            await downloadFile(MINGIT_URL, zipPath, (pct) => {
-              broadcast(`[INFO] 下载 Git: ${pct}%`)
+            broadcast(`[INFO] 尝试从 CDN 下载: ${cdnUrl}`)
+            await downloadFile(cdnUrl, zipPath, (pct) => {
+              broadcast(`[INFO] 下载 Git (CDN): ${pct}%`)
             })
-          } catch (dlErr) {
-            return res.json({ success: false, message: `Git 下载失败: ${dlErr.message}` })
+            downloaded = true
+          } catch (cdnErr) {
+            broadcast(`[WARN] CDN 下载失败，回退到 GitHub...`)
+          }
+
+          if (!downloaded) {
+            try {
+              broadcast(`[INFO] 从 GitHub 下载: ${MINGIT_URL}`)
+              await downloadFile(MINGIT_URL, zipPath, (pct) => {
+                broadcast(`[INFO] 下载 Git: ${pct}%`)
+              })
+            } catch (dlErr) {
+              return res.json({ success: false, message: `Git 下载失败: ${dlErr.message}\n\n请手动下载并上传到 CDN:\n1. 下载: ${MINGIT_URL}\n2. 上传到: CDN目录/git/${MINGIT_CDN_FILENAME}` })
+            }
           }
 
           broadcast('[INFO] 正在解压 Git...')
@@ -252,6 +309,100 @@ router.post('/install', async (req, res) => {
           return res.json({ success: false, message: '请运行: xcode-select --install' })
         } else {
           return res.json({ success: false, message: '请运行: sudo apt install git' })
+        }
+        break
+      }
+
+      // ────────── Python ──────────
+      case 'python': {
+        const existing = await getPythonPath()
+        if (existing) {
+          const info = await checkPythonVersion(existing)
+          if (info.ok) {
+            return res.json({ success: true, output: `Python ${info.version} 已安装`, version: `v${info.version}` })
+          }
+        }
+
+        if (os.platform() === 'win32') {
+          const pyExe = path.join(BUNDLED_PYTHON_DIR, 'python.exe')
+          if (fs.existsSync(pyExe)) {
+            return res.json({ success: true, output: 'Python 已安装', version: '' })
+          }
+
+          broadcast(`[INFO] 正在下载 Python ${PYTHON_VER}（嵌入式版，约10MB）...`)
+          const zipPath = path.join(USER_DATA_DIR, 'python.zip')
+
+          // 优先从 CDN 下载，失败则回退到 python.org
+          const cdnBase = getCdnBase()
+          const cdnUrl = `${cdnBase}/python/${PYTHON_CDN_FILENAME}`
+          let downloaded = false
+
+          try {
+            broadcast(`[INFO] 尝试从 CDN 下载: ${cdnUrl}`)
+            await downloadFile(cdnUrl, zipPath, (pct) => {
+              broadcast(`[INFO] 下载 Python (CDN): ${pct}%`)
+            })
+            downloaded = true
+          } catch (cdnErr) {
+            broadcast(`[WARN] CDN 下载失败，回退到 python.org...`)
+          }
+
+          if (!downloaded) {
+            try {
+              broadcast(`[INFO] 从 python.org 下载: ${PYTHON_WIN_URL}`)
+              await downloadFile(PYTHON_WIN_URL, zipPath, (pct) => {
+                broadcast(`[INFO] 下载 Python: ${pct}%`)
+              })
+            } catch (dlErr) {
+              return res.json({ success: false, message: `Python 下载失败: ${dlErr.message}\n\n请手动下载并上传到 CDN:\n1. 下载: ${PYTHON_WIN_URL}\n2. 上传到: CDN目录/python/${PYTHON_CDN_FILENAME}` })
+            }
+          }
+
+          broadcast('[INFO] 正在解压 Python...')
+          try {
+            // Python 嵌入式版 zip 解压后没有子目录，直接解压到目标目录
+            fs.mkdirSync(BUNDLED_PYTHON_DIR, { recursive: true })
+            await extractZip(zipPath, BUNDLED_PYTHON_DIR)
+          } catch (exErr) {
+            return res.json({ success: false, message: `Python 解压失败: ${extractError(exErr)}` })
+          }
+          try { fs.unlinkSync(zipPath) } catch {}
+
+          // 启用 pip：修改 python3xx._pth 文件，取消注释 import site
+          try {
+            const pthFiles = fs.readdirSync(BUNDLED_PYTHON_DIR).filter(f => f.endsWith('._pth'))
+            for (const pf of pthFiles) {
+              const pthPath = path.join(BUNDLED_PYTHON_DIR, pf)
+              let content = fs.readFileSync(pthPath, 'utf-8')
+              content = content.replace(/^#\s*import site/m, 'import site')
+              fs.writeFileSync(pthPath, content, 'utf-8')
+            }
+            broadcast('[INFO] 已启用 import site（支持 pip）')
+          } catch { /* ignore */ }
+
+          // 安装 pip
+          try {
+            broadcast('[INFO] 正在安装 pip...')
+            const getPipUrl = 'https://bootstrap.pypa.io/get-pip.py'
+            const getPipCdnUrl = `${getCdnBase()}/python/get-pip.py`
+            const getPipPath = path.join(USER_DATA_DIR, 'get-pip.py')
+            try {
+              await downloadFile(getPipCdnUrl, getPipPath)
+            } catch {
+              await downloadFile(getPipUrl, getPipPath)
+            }
+            await execAsync(`"${pyExe}" "${getPipPath}"`, { timeout: 120000 })
+            try { fs.unlinkSync(getPipPath) } catch {}
+            broadcast('[INFO] pip 安装完成')
+          } catch (pipErr) {
+            broadcast(`[WARN] pip 安装失败: ${pipErr.message}（可手动安装）`)
+          }
+
+          output = `Python ${PYTHON_VER} 安装完成`
+        } else if (os.platform() === 'darwin') {
+          return res.json({ success: false, message: '请安装 Python 3.10+:\n1. brew install python@3.12\n2. 或 https://www.python.org/downloads/' })
+        } else {
+          return res.json({ success: false, message: '请安装 Python 3.10+:\nsudo apt install python3 python3-pip' })
         }
         break
       }

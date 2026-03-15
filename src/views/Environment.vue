@@ -50,7 +50,8 @@ const envItems = reactive([
   { key: 'nodejs', name: 'Node.js 22+', desc: 'JavaScript 运行环境 (自动下载便携版)', icon: '🟢', status: 'checking', version: '', installing: false },
   { key: 'npm', name: 'npm', desc: 'Node.js 包管理器 (随 Node.js 附带)', icon: '📦', status: 'checking', version: '', installing: false },
   { key: 'openclaw', name: 'OpenClaw CLI', desc: 'AI 助手网关 (npm install -g openclaw)', icon: '🦞', status: 'checking', version: '', installing: false },
-  { key: 'git', name: 'Git', desc: '版本控制工具 (自动下载 MinGit)', icon: '📂', status: 'checking', version: '', installing: false }
+  { key: 'git', name: 'Git', desc: '版本控制工具 (自动下载 MinGit)', icon: '📂', status: 'checking', version: '', installing: false },
+  { key: 'python', name: 'Python 3.10+', desc: 'Python 运行环境 (自动下载嵌入式版)', icon: '🐍', status: 'checking', version: '', installing: false }
 ])
 
 const installOutput = ref([])

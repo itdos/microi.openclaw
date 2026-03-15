@@ -17,6 +17,7 @@ const USER_DATA_DIR = process.env.USER_DATA_DIR || path.resolve(__dirname, '..')
 // 内置工具路径
 const BUNDLED_NODE_DIR = path.join(USER_DATA_DIR, 'nodejs')
 const BUNDLED_GIT_DIR = path.join(USER_DATA_DIR, 'git')
+const BUNDLED_PYTHON_DIR = path.join(USER_DATA_DIR, 'python')
 // CDN/npm 下载后安装的 OpenClaw CLI 目录（不再内置于 exe）
 const BUNDLED_OPENCLAW_DIR = path.join(USER_DATA_DIR, 'openclaw')
 
@@ -98,12 +99,42 @@ async function getNpxPath() {
   return null
 }
 
+/** 获取内置 Python 路径 */
+function getBundledPythonPath() {
+  const p = os.platform() === 'win32'
+    ? path.join(BUNDLED_PYTHON_DIR, 'python.exe')
+    : path.join(BUNDLED_PYTHON_DIR, 'bin', 'python3')
+  return fs.existsSync(p) ? p : null
+}
+
 /** 获取 Git 路径 */
 async function getGitPath() {
   const bundled = getBundledGitPath()
   if (bundled) return bundled
   if (await commandExists('git')) return 'git'
   return null
+}
+
+/** 获取 Python 路径（内置 → 系统） */
+async function getPythonPath() {
+  const bundled = getBundledPythonPath()
+  if (bundled) return bundled
+  // Windows 上 python3 命令不一定存在，优先检测 python
+  if (await commandExists('python')) return 'python'
+  if (await commandExists('python3')) return 'python3'
+  return null
+}
+
+/** 检测 Python 版本是否 ≥3.10 */
+async function checkPythonVersion(pythonPath) {
+  try {
+    const { stdout } = await execAsync(`"${pythonPath}" --version`)
+    const ver = stdout.replace('Python ', '').trim()
+    const parts = ver.split('.')
+    const major = parseInt(parts[0], 10)
+    const minor = parseInt(parts[1], 10)
+    return { version: ver, major, minor, ok: major === 3 && minor >= 10 }
+  } catch { return { version: '', major: 0, minor: 0, ok: false } }
 }
 
 /** 检测 Node.js 版本是否 ≥22 */
@@ -273,11 +304,14 @@ module.exports = {
   getNpmPath,
   getNpxPath,
   getGitPath,
+  getPythonPath,
   getBundledNodePath,
   getBundledNpmPath,
   getBundledNpxPath,
   getBundledGitPath,
+  getBundledPythonPath,
   checkNodeVersion,
+  checkPythonVersion,
   checkOpenClawInstalled,
   getBundledOpenClawCliPath,
   getVersion,
@@ -287,5 +321,6 @@ module.exports = {
   OPENCLAW_HOME,
   BUNDLED_NODE_DIR,
   BUNDLED_GIT_DIR,
+  BUNDLED_PYTHON_DIR,
   BUNDLED_OPENCLAW_DIR
 }
