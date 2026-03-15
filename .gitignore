@@ -31,3 +31,4 @@ release/*.tar.gz
 release/*.msi
 release/*.pkg
 release/*.7z
+openclaw-bundle.tgz

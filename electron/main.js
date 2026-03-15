@@ -93,6 +93,9 @@ function createWindow(port) {
     return { action: 'deny' }
   })
 
+  // 阻止 HTML <title> 标签覆盖窗口标题
+  mainWindow.on('page-title-updated', (e) => e.preventDefault())
+
   mainWindow.on('closed', () => {
     mainWindow = null
   })

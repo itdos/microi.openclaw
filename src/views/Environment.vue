@@ -43,14 +43,14 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 
 const envItems = reactive([
   { key: 'nodejs', name: 'Node.js 22+', desc: 'JavaScript 运行环境 (自动下载便携版)', icon: '🟢', status: 'checking', version: '', installing: false },
   { key: 'npm', name: 'npm', desc: 'Node.js 包管理器 (随 Node.js 附带)', icon: '📦', status: 'checking', version: '', installing: false },
-  { key: 'openclaw', name: 'OpenClaw CLI', desc: 'AI 助手网关 (npm install -g openclaw)', icon: '🦞', status: 'checking', version: '', installing: false },
   { key: 'git', name: 'Git', desc: '版本控制工具 (自动下载 MinGit)', icon: '📂', status: 'checking', version: '', installing: false },
+  { key: 'openclaw', name: 'OpenClaw CLI', desc: 'AI 助手网关 (自动下载安装)', icon: '🦞', status: 'checking', version: '', installing: false },
   { key: 'python', name: 'Python 3.10+', desc: 'Python 运行环境 (自动下载嵌入式版)', icon: '🐍', status: 'checking', version: '', installing: false }
 ])
 
@@ -59,6 +59,30 @@ const installingAll = ref(false)
 const logRef = ref(null)
 
 const allInstalled = computed(() => envItems.every(i => i.status === 'installed'))
+
+// WebSocket 监听实时下载日志
+let ws = null
+function connectWs() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  ws = new WebSocket(`${proto}://${location.host}/ws/logs`)
+  ws.onmessage = (e) => {
+    const msg = e.data
+    // 更新型日志（同一组件的进度替换最后一行）
+    if (msg.includes('% |') && installOutput.value.length > 0) {
+      const last = installOutput.value[installOutput.value.length - 1]
+      if (last.includes('% |')) {
+        installOutput.value[installOutput.value.length - 1] = msg
+        scrollLog()
+        return
+      }
+    }
+    installOutput.value.push(msg)
+    scrollLog()
+  }
+  ws.onclose = () => { setTimeout(() => { if (ws) connectWs() }, 2000) }
+}
+onMounted(() => { connectWs() })
+onUnmounted(() => { const w = ws; ws = null; if (w) w.close() })
 
 async function checkEnvironment() {
   try {

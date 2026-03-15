@@ -9,6 +9,7 @@ files:
       - electron/**/*
       - server/**/*
       - scripts/**/*
+      - '!scripts/openclaw-bundle*'
       - package.json
 extraResources:
   - from: dist
