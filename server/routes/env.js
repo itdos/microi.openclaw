@@ -124,8 +124,8 @@ router.post('/install', async (req, res) => {
 
           try {
             broadcast(`[INFO] 尝试从 CDN 下载: ${cdnUrl}`)
-            await downloadFile(cdnUrl, zipPath, (pct) => {
-              broadcast(`[INFO] 下载 Node.js (CDN): ${pct}%`)
+            await downloadFile(cdnUrl, zipPath, (pct, speed, dl, total) => {
+              broadcast(`[INFO] 下载 Node.js: ${pct}% | ${dl}/${total} MB | ${speed}`)
             })
             downloaded = true
           } catch (cdnErr) {
@@ -135,8 +135,8 @@ router.post('/install', async (req, res) => {
           if (!downloaded) {
             try {
               broadcast(`[INFO] 从 nodejs.org 下载: ${NODE_WIN_URL}`)
-              await downloadFile(NODE_WIN_URL, zipPath, (pct) => {
-                broadcast(`[INFO] 下载 Node.js: ${pct}%`)
+              await downloadFile(NODE_WIN_URL, zipPath, (pct, speed, dl, total) => {
+                broadcast(`[INFO] 下载 Node.js: ${pct}% | ${dl}/${total} MB | ${speed}`)
               })
             } catch (dlErr) {
               return res.json({ success: false, message: `Node.js 下载失败: ${dlErr.message}\n\n请手动下载 Node.js 并上传到 CDN:\n1. 下载: ${NODE_WIN_URL}\n2. 上传到: CDN目录/nodejs/${NODE_CDN_FILENAME}` })
@@ -206,16 +206,16 @@ router.post('/install', async (req, res) => {
         // 优先 CDN 安装
         try {
           broadcast(`[INFO] 正在从 CDN 下载 OpenClaw...`)
-          broadcast(`[INFO] ${OC_CDN_URL}`)
+          broadcast(`[INFO] 下载地址: ${OC_CDN_URL}`)
           const tgzPath = path.join(USER_DATA_DIR, 'openclaw-latest.tgz')
-          await downloadFile(OC_CDN_URL, tgzPath, (pct) => {
-            broadcast(`[INFO] 下载 OpenClaw: ${pct}%`)
+          await downloadFile(OC_CDN_URL, tgzPath, (pct, speed, dl, total) => {
+            broadcast(`[INFO] 下载 OpenClaw: ${pct}% | ${dl}/${total} MB | ${speed}`)
           })
           broadcast('[INFO] 正在安装 OpenClaw（npm install --prefix）...')
           fs.mkdirSync(BUNDLED_OPENCLAW_DIR, { recursive: true })
           const installEnv = { ...process.env, PATH: `${path.dirname(npmPath)}${path.delimiter}${process.env.PATH}` }
           const { stdout: installOut } = await execAsync(
-            `"${npmPath}" install --prefix "${BUNDLED_OPENCLAW_DIR}" "${tgzPath}"`,
+            `"${npmPath}" install --prefix "${BUNDLED_OPENCLAW_DIR}" "${tgzPath}" --no-optional --ignore-scripts`,
             { timeout: 180000, env: installEnv }
           )
           try { fs.unlinkSync(tgzPath) } catch {}
@@ -277,8 +277,8 @@ router.post('/install', async (req, res) => {
 
           try {
             broadcast(`[INFO] 尝试从 CDN 下载: ${cdnUrl}`)
-            await downloadFile(cdnUrl, zipPath, (pct) => {
-              broadcast(`[INFO] 下载 Git (CDN): ${pct}%`)
+            await downloadFile(cdnUrl, zipPath, (pct, speed, dl, total) => {
+              broadcast(`[INFO] 下载 Git: ${pct}% | ${dl}/${total} MB | ${speed}`)
             })
             downloaded = true
           } catch (cdnErr) {
@@ -288,8 +288,8 @@ router.post('/install', async (req, res) => {
           if (!downloaded) {
             try {
               broadcast(`[INFO] 从 GitHub 下载: ${MINGIT_URL}`)
-              await downloadFile(MINGIT_URL, zipPath, (pct) => {
-                broadcast(`[INFO] 下载 Git: ${pct}%`)
+              await downloadFile(MINGIT_URL, zipPath, (pct, speed, dl, total) => {
+                broadcast(`[INFO] 下载 Git: ${pct}% | ${dl}/${total} MB | ${speed}`)
               })
             } catch (dlErr) {
               return res.json({ success: false, message: `Git 下载失败: ${dlErr.message}\n\n请手动下载并上传到 CDN:\n1. 下载: ${MINGIT_URL}\n2. 上传到: CDN目录/git/${MINGIT_CDN_FILENAME}` })
@@ -339,8 +339,8 @@ router.post('/install', async (req, res) => {
 
           try {
             broadcast(`[INFO] 尝试从 CDN 下载: ${cdnUrl}`)
-            await downloadFile(cdnUrl, zipPath, (pct) => {
-              broadcast(`[INFO] 下载 Python (CDN): ${pct}%`)
+            await downloadFile(cdnUrl, zipPath, (pct, speed, dl, total) => {
+              broadcast(`[INFO] 下载 Python: ${pct}% | ${dl}/${total} MB | ${speed}`)
             })
             downloaded = true
           } catch (cdnErr) {
@@ -350,8 +350,8 @@ router.post('/install', async (req, res) => {
           if (!downloaded) {
             try {
               broadcast(`[INFO] 从 python.org 下载: ${PYTHON_WIN_URL}`)
-              await downloadFile(PYTHON_WIN_URL, zipPath, (pct) => {
-                broadcast(`[INFO] 下载 Python: ${pct}%`)
+              await downloadFile(PYTHON_WIN_URL, zipPath, (pct, speed, dl, total) => {
+                broadcast(`[INFO] 下载 Python: ${pct}% | ${dl}/${total} MB | ${speed}`)
               })
             } catch (dlErr) {
               return res.json({ success: false, message: `Python 下载失败: ${dlErr.message}\n\n请手动下载并上传到 CDN:\n1. 下载: ${PYTHON_WIN_URL}\n2. 上传到: CDN目录/python/${PYTHON_CDN_FILENAME}` })

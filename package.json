@@ -1,6 +1,6 @@
 {
   "name": "microi-openclaw",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "description": "Microi.OpenClaw - Local management tool for OpenClaw",
   "author": "microi-net",
   "private": true,
@@ -12,6 +12,7 @@
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
     "dev:electron": "concurrently \"vite\" \"wait-on http://localhost:5566 && electron .\"",
     "build:web": "vite build",
+    "prebuild:win": "node scripts/bump-version.js",
     "build:win": "npm run build:web && electron-builder --win",
     "build:mac": "npm run build:web && electron-builder --mac",
     "build:linux": "npm run build:web && electron-builder --linux",

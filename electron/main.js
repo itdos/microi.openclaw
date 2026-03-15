@@ -60,12 +60,13 @@ function startServer() {
 
 /** 创建主窗口 */
 function createWindow(port) {
+  const appVersion = require('../package.json').version
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    title: 'Microi.OpenClaw',
+    title: `OpenClaw 本地管理 V${appVersion}`,
     icon: path.join(__dirname, 'icon.png'),
     backgroundColor: '#0a0a0f',
     webPreferences: {

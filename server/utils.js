@@ -252,7 +252,7 @@ async function getVersion(cmd, args = ['--version']) {
   } catch { return null }
 }
 
-/** 下载文件（支持重定向） */
+/** 下载文件（支持重定向，回调包含进度、速度、已下载大小） */
 async function downloadFile(url, destPath, onProgress) {
   const response = await axios({
     url,
@@ -263,12 +263,25 @@ async function downloadFile(url, destPath, onProgress) {
   })
   const totalLength = parseInt(response.headers['content-length'] || '0', 10)
   let downloaded = 0
+  let lastTime = Date.now()
+  let lastBytes = 0
   const writer = fs.createWriteStream(destPath)
 
   response.data.on('data', (chunk) => {
     downloaded += chunk.length
-    if (onProgress && totalLength) {
-      onProgress(Math.round(downloaded / totalLength * 100))
+    const now = Date.now()
+    const elapsed = (now - lastTime) / 1000
+    if (onProgress && totalLength && elapsed >= 0.5) {
+      const speed = (downloaded - lastBytes) / elapsed
+      const pct = Math.round(downloaded / totalLength * 100)
+      const speedStr = speed >= 1048576
+        ? (speed / 1048576).toFixed(1) + ' MB/s'
+        : (speed / 1024).toFixed(0) + ' KB/s'
+      const dlStr = (downloaded / 1048576).toFixed(1)
+      const totalStr = (totalLength / 1048576).toFixed(1)
+      onProgress(pct, speedStr, dlStr, totalStr)
+      lastTime = now
+      lastBytes = downloaded
     }
   })
 
