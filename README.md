@@ -61,12 +61,12 @@
 
 <img src="https://static.itdos.com/itdos/img/20260313/1.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/1.3.png" style="margin: 5px;" />
-<img src="https://static.itdos.com/itdos/img/20260313/1_5.png" style="margin: 5px;" />
-<img src="https://static.itdos.com/itdos/img/20260313/2.png" style="margin: 5px;" />
-<img src="https://static.itdos.com/itdos/img/20260313/3.png" style="margin: 5px;" />
-<img src="https://static.itdos.com/itdos/img/20260313/ScreenShot_2026-03-13_063222_139.png" style="margin: 5px;" />
-<img src="https://static.itdos.com/itdos/img/20260313/5.png" style="margin: 5px;" /> 
-<img src="https://static.itdos.com/itdos/img/20260313/6.png" style="margin: 5px;" /> 
+<img src="https://static.itdos.com/openclaw/preview/2.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/3.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/4.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/5.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/6.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/7.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/8.png" style="margin: 5px;" /> 
 
 ---
