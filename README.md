@@ -5,13 +5,13 @@
 > 国内网络直连 · 无需额外网络工具 · 一键部署全套 AI 环境 · 秒级接入主流大模型
 
 <p>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue" />
-  <img src="https://img.shields.io/badge/Node.js-22+-green" />
-  <img src="https://img.shields.io/badge/Vue-3.4-brightgreen" />
-  <img src="https://img.shields.io/badge/Electron-33-9cf" />
-  <img src="https://img.shields.io/badge/Express-4.x-lightgrey" />
-  <img src="https://img.shields.io/badge/license-MIT-orange" />
-  <img src="https://img.shields.io/badge/%E5%9B%BD%E5%86%85%E7%BD%91%E7%BB%9C-%E7%9B%B4%E8%BF%9E%E5%8F%AF%E7%94%A8-brightgreen" />
+  <img src="https://static.itdos.com/openclaw/preview/platform-Windows _ macOS _ Linux-blue.svg" />
+  <img src="https://static.itdos.com/openclaw/preview/Node.js-22.green.svg" />
+  <img src="https://static.itdos.com/openclaw/preview/Vue-3.4-brightgreen.svg" />
+  <img src="https://static.itdos.com/openclaw/preview/Electron-33-9cf.svg" />
+  <img src="https://static.itdos.com/openclaw/preview/Express-4.x-lightgrey.svg" />
+  <img src="https://static.itdos.com/openclaw/preview/license-MIT-orange.svg" />
+  <img src="https://static.itdos.com/openclaw/preview/国内网络-直连可用-brightgreen.svg" />
 </p>
 
 ---
@@ -62,6 +62,7 @@
 <img src="https://static.itdos.com/itdos/img/20260313/1.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/1.3.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/1.5.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/1.macos.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/2.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/3.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/4.png" style="margin: 5px;" />

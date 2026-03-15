@@ -47,7 +47,7 @@ const DEFAULT_CONFIG = {
   },
   // 下载源配置
   download: {
-    source: 'npm',          // 'npm' | 'cdn'
+    source: 'cdn',          // 'npm' | 'cdn'
     cdnBaseUrl: 'https://static.itdos.com/openclaw'
   },
   // WeChatPadPro 配置

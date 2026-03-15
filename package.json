@@ -52,7 +52,10 @@
     "directories": {
       "output": "release"
     },
-    "asar": false,
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/fsevents/**"
+    ],
     "files": [
       "electron/**/*",
       "server/**/*",

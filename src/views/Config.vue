@@ -75,7 +75,7 @@ const jsonContent = ref('')
 const templates = ref([])
 /** 各厂商 API Key 缓存（provider → key） */
 const apiKeys = reactive({})
-const visual = reactive({ provider: 'deepseek', apiKey: '', model: 'deepseek/deepseek-chat', baseUrl: '', gatewayPort: 18789, logLevel: 'info', browserEnabled: false, browserPath: '', browserHeadless: false })
+const visual = reactive({ provider: 'deepseek', apiKey: '', model: 'deepseek/deepseek-chat', baseUrl: '', gatewayPort: 18789, logLevel: 'info', browserEnabled: true, browserPath: '', browserHeadless: false })
 
 const currentTemplateName = computed(() => {
   const t = templates.value.find(t => t.provider === visual.provider)

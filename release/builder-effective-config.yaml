@@ -3,7 +3,9 @@ directories:
   buildResources: build
 appId: net.microi.openclaw
 productName: Microi.OpenClaw
-asar: false
+asar: true
+asarUnpack:
+  - node_modules/fsevents/**
 files:
   - filter:
       - electron/**/*

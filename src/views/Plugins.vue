@@ -259,7 +259,7 @@ const loadingInstalled = ref(false)
 const installing = ref('')
 const manualPkg = ref('')
 const installLog = ref([])
-const downloadSource = ref('npm')
+const downloadSource = ref('cdn')
 const cdnBaseUrl = ref('https://static.itdos.com/openclaw')
 
 function isInstalled(name) {
@@ -271,7 +271,7 @@ async function loadSourceConfig() {
   try {
     const res = await fetch('/api/plugins/source')
     const data = await res.json()
-    downloadSource.value = data.source || 'npm'
+    downloadSource.value = data.source || 'cdn'
     cdnBaseUrl.value = data.cdnBaseUrl || 'https://static.itdos.com/openclaw'
   } catch {}
 }
