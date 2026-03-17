@@ -12,6 +12,7 @@
   <img src="https://static.itdos.com/openclaw/preview/Express-4.x-lightgrey.svg" />
   <img src="https://static.itdos.com/openclaw/preview/license-MIT-orange.svg" />
   <img src="https://static.itdos.com/openclaw/preview/国内网络-直连可用-brightgreen.svg" />
+  <a href="https://qun.qq.com/universal-share/share?ac=1&authKey=kV1duuyq6mvmOdBZHXuwrOAXxmYjdg4ga33HKNefIfjCv4dsPRpi7BbDeS8rPCCd&busi_data=eyJncm91cENvZGUiOiI1MTA1MDA1NSIsInRva2VuIjoiMk52UzB6aWNYdnhJb3pVODdDbmVFQWZLeFhCSEltbkcrcWczcVBSVEFKTjJONlVQcXZvbDQzakhrR01IUEFEZiIsInVpbiI6Ijk3MzcwMiJ9&data=gr7BMtLgNqPpYNpN7ChH4JwREChPjZHlxLGlGm81aCsONvAFCIM3K60QG2l1WZtJQEZghRjFYRlCDHPSUPzkDQ&svctype=4&tempid=h5_group_info" target="_blank"><img src="https://img.shields.io/badge/QQ交流群-51050055-12B7F5?logo=tencentqq&logoColor=white" /></a>
 </p>
 
 ---
@@ -393,6 +394,26 @@ npm install -g openclaw@latest --registry https://registry.npmmirror.com
 |---|---|
 | [OpenClaw 小龙虾](https://github.com/openclaw/openclaw) | OpenClaw Node.js AI 智能助手网关（吾码小龙虾的底层引擎） |
 | [Microi.net 吾码](https://microi.net) | Microi 吾码低代码平台，搭配小龙虾实现企业级多节点管控 |
+
+---
+
+## 💬 交流社群
+
+有问题、有想法，或只是想和其他 AI 爱好者一起聊聊？欢迎加入官方 QQ 交流群，开发者在线答疑、共同探索 AI 新玩法！
+
+<p align="center">
+  <a href="https://qun.qq.com/universal-share/share?ac=1&authKey=kV1duuyq6mvmOdBZHXuwrOAXxmYjdg4ga33HKNefIfjCv4dsPRpi7BbDeS8rPCCd&busi_data=eyJncm91cENvZGUiOiI1MTA1MDA1NSIsInRva2VuIjoiMk52UzB6aWNYdnhJb3pVODdDbmVFQWZLeFhCSEltbkcrcWczcVBSVEFKTjJONlVQcXZvbDQzakhrR01IUEFEZiIsInVpbiI6Ijk3MzcwMiJ9&data=gr7BMtLgNqPpYNpN7ChH4JwREChPjZHlxLGlGm81aCsONvAFCIM3K60QG2l1WZtJQEZghRjFYRlCDHPSUPzkDQ&svctype=4&tempid=h5_group_info" target="_blank">
+    <img src="https://img.shields.io/badge/QQ%20交流群-51050055-12B7F5?style=for-the-badge&logo=tencentqq&logoColor=white" alt="点击加入 QQ 交流群：60831381" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://qun.qq.com/universal-share/share?ac=1&authKey=kV1duuyq6mvmOdBZHXuwrOAXxmYjdg4ga33HKNefIfjCv4dsPRpi7BbDeS8rPCCd&busi_data=eyJncm91cENvZGUiOiI1MTA1MDA1NSIsInRva2VuIjoiMk52UzB6aWNYdnhJb3pVODdDbmVFQWZLeFhCSEltbkcrcWczcVBSVEFKTjJONlVQcXZvbDQzakhrR01IUEFEZiIsInVpbiI6Ijk3MzcwMiJ9&data=gr7BMtLgNqPpYNpN7ChH4JwREChPjZHlxLGlGm81aCsONvAFCIM3K60QG2l1WZtJQEZghRjFYRlCDHPSUPzkDQ&svctype=4&tempid=h5_group_info" target="_blank">
+    <img src="https://static.itdos.com/openclaw/preview/qq-qun2.jpg" alt="扫码加入 QQ 交流群" style="max-width: 260px; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.18);" />
+  </a>
+</p>
+
+<p align="center">📌 群号：<b>51050055</b> &nbsp;·&nbsp; 点击徽章或扫描二维码即可加入 &nbsp;·&nbsp; 欢迎开发者与 AI 爱好者！</p>
 
 ---
 

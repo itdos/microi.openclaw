@@ -67,6 +67,28 @@
         </div>
       </div>
 
+      <!-- QQ 交流群 -->
+      <div class="section qq-section">
+        <h2 class="section-title">💬 加入交流群</h2>
+        <p class="section-sub">有问题、有想法？欢迎加入官方 QQ 交流群，开发者在线答疑</p>
+        <div class="qq-body">
+          <a class="qq-qr-wrap" @click="openExternal(QQ_GROUP_URL)">
+            <img class="qq-qr" src="https://static.itdos.com/openclaw/preview/qq-qun2.jpg" alt="扫码加入 QQ 交流群" />
+            <div class="qq-qr-hint">点击或扫码加群</div>
+          </a>
+          <div class="qq-info">
+            <div class="qq-badge" @click="openExternal(QQ_GROUP_URL)">
+              <span class="qq-logo">QQ</span>
+              <span class="qq-label">交流群</span>
+              <span class="qq-num">51050055</span>
+            </div>
+            <p class="qq-tip">📌 群号：<strong>51050055</strong></p>
+            <p class="qq-tip">点击徽章或扫描二维码即可加入</p>
+            <p class="qq-tip">欢迎开发者与 AI 爱好者！</p>
+          </div>
+        </div>
+      </div>
+
       <div class="footer-note">
         可完全独立运行，也可搭配 Microi 吾码低代码平台实现多节点集中管控
       </div>
@@ -97,6 +119,8 @@ const plugins = [
 ]
 
 const models = ['DeepSeek-V3', '通义千问 (Qwen)', 'Ollama 本地模型', 'GPT-4o', 'Claude', '自定义 (OpenAI 兼容)']
+
+const QQ_GROUP_URL = 'https://qun.qq.com/universal-share/share?ac=1&authKey=kV1duuyq6mvmOdBZHXuwrOAXxmYjdg4ga33HKNefIfjCv4dsPRpi7BbDeS8rPCCd&busi_data=eyJncm91cENvZGUiOiI1MTA1MDA1NSIsInRva2VuIjoiMk52UzB6aWNYdnhJb3pVODdDbmVFQWZLeFhCSEltbkcrcWczcVBSVEFKTjJONlVQcXZvbDQzakhrR01IUEFEZiIsInVpbiI6Ijk3MzcwMiJ9&data=gr7BMtLgNqPpYNpN7ChH4JwREChPjZHlxLGlGm81aCsONvAFCIM3K60QG2l1WZtJQEZghRjFYRlCDHPSUPzkDQ&svctype=4&tempid=h5_group_info'
 
 function openExternal(url) {
   if (window.electronAPI?.openExternal) {
@@ -159,4 +183,21 @@ onMounted(async () => {
 .link-arrow { font-size: 14px; opacity: 0.5; }
 
 .footer-note { text-align: center; margin-top: 28px; padding-bottom: 20px; font-size: 12px; color: #4b5563; }
+
+/* QQ 交流群 */
+.qq-section { padding: 20px; background: rgba(18, 183, 245, 0.04); border: 1px solid rgba(18, 183, 245, 0.15); border-radius: 12px; }
+.qq-section .section-title { color: #38bdf8; }
+.qq-body { display: flex; align-items: center; gap: 24px; margin-top: 14px; }
+.qq-qr-wrap { flex-shrink: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.qq-qr { width: 130px; border-radius: 8px; border: 2px solid rgba(18,183,245,0.25); box-shadow: 0 4px 16px rgba(0,0,0,0.35); transition: transform 0.2s, box-shadow 0.2s; display: block; }
+.qq-qr-wrap:hover .qq-qr { transform: scale(1.04); box-shadow: 0 6px 24px rgba(18,183,245,0.25); }
+.qq-qr-hint { font-size: 11px; color: #38bdf8; opacity: 0.7; }
+.qq-info { display: flex; flex-direction: column; gap: 8px; }
+.qq-badge { display: inline-flex; align-items: center; gap: 0; border-radius: 6px; overflow: hidden; cursor: pointer; font-size: 13px; font-weight: 700; width: fit-content; transition: opacity 0.2s; }
+.qq-badge:hover { opacity: 0.85; }
+.qq-logo { background: #12b7f5; color: #fff; padding: 5px 10px; }
+.qq-label { background: #1e3a5f; color: #7dd3fc; padding: 5px 10px; }
+.qq-num { background: #12b7f5; color: #fff; padding: 5px 12px; letter-spacing: 0.5px; }
+.qq-tip { font-size: 12px; color: #6b7280; margin: 0; line-height: 1.6; }
+.qq-tip strong { color: #e5e7eb; }
 </style>
