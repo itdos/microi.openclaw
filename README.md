@@ -62,7 +62,7 @@
 
 ## 📸 界面预览
 
-<img src="https://static.itdos.com/itdos/img/20260313/1.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/1.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/1.3.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/1.5.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/1.macos.png" style="margin: 5px;" />
