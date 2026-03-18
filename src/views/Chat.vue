@@ -13,10 +13,17 @@
           </el-tooltip>
         </div>
       </div>
+      <div class="session-search" v-if="!sidebarCollapsed && sessionList.length > 3">
+        <input
+          v-model="searchQuery"
+          class="search-input"
+          placeholder="🔍 搜索会话..."
+        />
+      </div>
       <div class="session-list" v-if="!sidebarCollapsed">
-        <div v-if="!sessionList.length" class="session-empty">暂无历史会话</div>
+        <div v-if="!filteredSessions.length" class="session-empty">{{ searchQuery ? '无匹配会话' : '暂无历史会话' }}</div>
         <div
-          v-for="s in sessionList" :key="s.id"
+          v-for="s in filteredSessions" :key="s.id"
           :class="['session-item', { active: currentSessionId === s.id }]"
           @click="switchSession(s.id)"
         >
@@ -83,6 +90,9 @@
           <el-tooltip content="导出对话" placement="bottom">
             <div class="header-btn" @click="exportChat">📥</div>
           </el-tooltip>
+          <el-tooltip content="视频生成" placement="bottom">
+            <div class="header-btn" @click="openVideoGen">🎬</div>
+          </el-tooltip>
           <el-tooltip content="新建对话" placement="bottom">
             <div class="header-btn" @click="createSession">✨</div>
           </el-tooltip>
@@ -113,6 +123,10 @@
             <div class="msg-meta">
               <span class="msg-time">{{ msg.time }}</span>
               <span v-if="msg.role === 'assistant' && msg.tokens" class="msg-tokens">{{ msg.tokens }} tokens</span>
+              <div class="msg-actions" v-if="msg.role === 'assistant'">
+                <span class="msg-action-btn" @click="copyMessage(msg.content)" title="复制">📋</span>
+                <span class="msg-action-btn" v-if="i === messages.length - 1" @click="regenerateResponse" title="重新生成">🔄</span>
+              </div>
             </div>
           </div>
         </div>
@@ -141,7 +155,10 @@
             @keydown="handleKeydown"
             rows="1"
           ></textarea>
-          <button class="send-btn" :class="{ active: inputText.trim() && !loading }" @click="sendMessage" :disabled="!inputText.trim() || loading">
+          <button v-if="loading" class="stop-btn" @click="stopGeneration" title="停止生成">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+          </button>
+          <button v-else class="send-btn" :class="{ active: inputText.trim() }" @click="sendMessage" :disabled="!inputText.trim()">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
           </button>
         </div>
@@ -189,11 +206,63 @@
         </div>
       </div>
     </el-dialog>
+
+    <!-- 视频生成对话框 -->
+    <el-dialog v-model="showVideoGen" title="🎬 AI 视频生成" width="520px" :append-to-body="true" class="video-gen-dialog" :close-on-click-modal="!videoGenerating">
+      <div class="video-gen-form">
+        <div class="settings-section">
+          <div class="settings-label">🎯 视频描述</div>
+          <div class="settings-hint">详细描述你想生成的视频内容，支持镜头语言（如：特写、远景、推拉等）</div>
+          <textarea
+            class="settings-textarea"
+            v-model="videoPrompt"
+            rows="4"
+            maxlength="2000"
+            placeholder="例：一只橘色小猫在阳光下的草地上追逐蝴蝶，镜头缓慢推进，背景是蓝天白云"
+            :disabled="videoGenerating"
+          ></textarea>
+          <div class="video-char-count">{{ videoPrompt.length }} / 2000</div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-label">🤖 Provider</div>
+          <div class="video-select-row">
+            <select class="video-select" v-model="videoProvider" :disabled="videoGenerating" @change="onVideoProviderChange">
+              <option v-for="p in videoProviders" :key="p.id" :value="p.id">
+                {{ p.name }}{{ p.configured ? '' : '（未配置 Key）' }}
+              </option>
+            </select>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-label">🎞️ 模型</div>
+          <div class="video-select-row">
+            <select class="video-select" v-model="videoModel" :disabled="videoGenerating">
+              <option v-for="m in currentVideoModels" :key="m.id" :value="m.id">{{ m.name }} - {{ m.desc }}</option>
+            </select>
+          </div>
+        </div>
+        <!-- 生成进度 -->
+        <div v-if="videoGenerating" class="video-progress">
+          <div class="video-progress-bar">
+            <div class="video-progress-fill"></div>
+          </div>
+          <div class="video-progress-text">{{ videoStatusText }}</div>
+        </div>
+      </div>
+      <template #footer>
+        <div class="video-gen-footer">
+          <button class="video-gen-cancel" @click="showVideoGen = false" :disabled="videoGenerating">取消</button>
+          <button class="video-gen-submit" @click="generateVideo" :disabled="videoGenerating || !videoPrompt.trim()">
+            {{ videoGenerating ? '生成中...' : '🎬 开始生成' }}
+          </button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, nextTick, onActivated, onDeactivated, onUnmounted, watch } from 'vue'
+import { ref, computed, nextTick, onActivated, onDeactivated, onUnmounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 const messages = ref([])
@@ -208,6 +277,7 @@ const inputRef = ref(null)
 const renameInputRef = ref(null)
 let pollTimer = null
 let saveTimer = null
+let abortController = null
 
 // ─── 会话管理 ───
 const sessionList = ref([])
@@ -216,6 +286,14 @@ const currentSession = ref(null)
 const sidebarCollapsed = ref(false)
 const editingSessionId = ref('')
 const editingTitle = ref('')
+const searchQuery = ref('')
+
+// 搜索过滤
+const filteredSessions = computed(() => {
+  if (!searchQuery.value.trim()) return sessionList.value
+  const q = searchQuery.value.toLowerCase()
+  return sessionList.value.filter(s => (s.title || '').toLowerCase().includes(q))
+})
 
 // ─── 对话设置 ───
 const showSettings = ref(false)
@@ -223,6 +301,21 @@ const showPresets = ref(false)
 const systemPrompt = ref('')
 const chatTemperature = ref(0.7)
 const chatMaxTokens = ref(0)
+
+// ─── 视频生成 ───
+const showVideoGen = ref(false)
+const videoPrompt = ref('')
+const videoProvider = ref('minimaxi')
+const videoModel = ref('video-01')
+const videoProviders = ref([])
+const videoGenerating = ref(false)
+const videoStatusText = ref('')
+let videoPollingTimer = null
+
+const currentVideoModels = computed(() => {
+  const prov = videoProviders.value.find(p => p.id === videoProvider.value)
+  return prov ? prov.models : []
+})
 
 const presetList = [
   { icon: '💻', name: '编程专家', desc: '资深全栈开发工程师，提供代码和架构建议', prompt: '你是一位资深全栈开发工程师，精通 JavaScript/TypeScript、Python、Java、Go 等主流语言及其生态。请提供高质量、可维护、安全的代码方案，必要时给出架构建议和最佳实践。回答简洁专业。' },
@@ -419,10 +512,18 @@ function renderMarkdown(text) {
   if (!text) return ''
   return text
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre class="code-block"><code>$2</code></pre>')
+    .replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
+      const langLabel = lang ? `<span class="code-lang">${lang}</span>` : ''
+      return `<pre class="code-block">${langLabel}<button class="code-copy-btn" onclick="(function(btn){var code=btn.parentElement.querySelector('code');navigator.clipboard.writeText(code.textContent).then(function(){btn.textContent='✅';setTimeout(function(){btn.textContent='📋'},1500)});})(this)">📋</button><code>${code}</code></pre>`
+    })
     .replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    // 视频链接渲染为播放器
+    .replace(/(https?:\/\/[^\s&lt;]+?\.(?:mp4|webm|mov)(?:\?[^\s&lt;]*)?)/gi, (url) => {
+      const safeUrl = url.replace(/&amp;/g, '&')
+      return `<div class="video-player-wrapper"><video class="video-player" controls preload="metadata" src="${safeUrl}"></video><a class="video-download-link" href="${safeUrl}" target="_blank" rel="noopener">⬇️ 下载视频</a></div>`
+    })
     .replace(/\n/g, '<br>')
 }
 
@@ -492,11 +593,13 @@ async function sendMessage() {
 
   loading.value = true
   streamText.value = ''
+  abortController = new AbortController()
 
   try {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: abortController.signal,
       body: JSON.stringify({
         message: text,
         history: messages.value.slice(-20).map(m => ({ role: m.role, content: m.content })),
@@ -552,10 +655,18 @@ async function sendMessage() {
       messages.value.push({ role: 'assistant', content: reply, time: nowTime(), tokens: data.usage?.total_tokens })
     }
   } catch (e) {
-    messages.value.push({ role: 'assistant', content: `❌ 请求失败：${e.message}\n\n请检查：\n1. Gateway 是否已启动\n2. 配置中的 API Key 是否正确\n3. 模型是否可用`, time: nowTime() })
+    if (e.name === 'AbortError') {
+      // 用户主动停止生成
+      if (streamText.value) {
+        messages.value.push({ role: 'assistant', content: streamText.value + '\n\n*(已停止生成)*', time: nowTime() })
+      }
+    } else {
+      messages.value.push({ role: 'assistant', content: `❌ 请求失败：${e.message}\n\n请检查：\n1. Gateway 是否已启动\n2. 配置中的 API Key 是否正确\n3. 模型是否可用`, time: nowTime() })
+    }
   } finally {
     loading.value = false
     streamText.value = ''
+    abortController = null
     scrollToBottom()
     debounceSave()
   }
@@ -564,6 +675,37 @@ async function sendMessage() {
 function clearChat() {
   messages.value = []
   if (currentSessionId.value) debounceSave()
+}
+
+/** 停止生成 */
+function stopGeneration() {
+  if (abortController) abortController.abort()
+}
+
+/** 复制消息内容 */
+function copyMessage(content) {
+  navigator.clipboard.writeText(content).then(() => {
+    ElMessage.success('已复制')
+  }).catch(() => {
+    ElMessage.error('复制失败')
+  })
+}
+
+/** 重新生成最后一条回复 */
+async function regenerateResponse() {
+  if (loading.value || messages.value.length < 2) return
+  // 删除最后一条 assistant 消息
+  const lastMsg = messages.value[messages.value.length - 1]
+  if (lastMsg.role !== 'assistant') return
+  messages.value.pop()
+  // 找到最后一条 user 消息重新发送
+  const lastUser = [...messages.value].reverse().find(m => m.role === 'user')
+  if (!lastUser) return
+  inputText.value = lastUser.content
+  // 删除对应的 user 消息
+  const idx = messages.value.lastIndexOf(lastUser)
+  if (idx >= 0) messages.value.splice(idx, 1)
+  await sendMessage()
 }
 
 onActivated(async () => {
@@ -669,8 +811,7 @@ onUnmounted(() => {
 .msg-time { font-size: 10px; color: #4b5563; }
 .msg-tokens { font-size: 10px; color: #4b5563; }
 
-/* 代码块 */
-:deep(.code-block) { background: rgba(0,0,0,0.4); border-radius: 8px; padding: 12px; margin: 8px 0; overflow-x: auto; font-family: 'Fira Code', 'Consolas', monospace; font-size: 12px; line-height: 1.5; color: #a5d6ff; }
+/* 代码块 - 见底部增强样式 */
 :deep(.inline-code) { background: rgba(249,115,22,0.1); color: #f97316; padding: 2px 6px; border-radius: 4px; font-family: 'Fira Code', 'Consolas', monospace; font-size: 12px; }
 
 /* 打字动画 */
@@ -708,4 +849,27 @@ onUnmounted(() => {
 .preset-info { min-width: 0; }
 .preset-name { font-size: 13px; font-weight: 600; color: #e0e0ea; margin-bottom: 3px; }
 .preset-desc { font-size: 11px; color: #6b7280; line-height: 1.4; }
+
+/* ─── 搜索框 ─── */
+.session-search { padding: 4px 8px 6px; }
+.search-input { width: 100%; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; color: #d0d4e0; font-size: 12px; padding: 6px 10px; outline: none; box-sizing: border-box; }
+.search-input:focus { border-color: rgba(249,115,22,0.3); }
+.search-input::placeholder { color: #4b5563; }
+
+/* ─── 消息操作按钮 ─── */
+.msg-actions { display: inline-flex; gap: 2px; margin-left: auto; opacity: 0; transition: opacity 0.2s; }
+.msg-row:hover .msg-actions { opacity: 1; }
+.msg-action-btn { cursor: pointer; font-size: 12px; padding: 2px 4px; border-radius: 4px; transition: all 0.2s; }
+.msg-action-btn:hover { background: rgba(255,255,255,0.08); }
+
+/* ─── 停止按钮 ─── */
+.stop-btn { width: 36px; height: 36px; border-radius: 10px; border: none; background: rgba(239,68,68,0.2); color: #ef4444; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; flex-shrink: 0; animation: pulse-stop 1.5s infinite; }
+.stop-btn:hover { background: rgba(239,68,68,0.35); }
+@keyframes pulse-stop { 0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.3); } 50% { box-shadow: 0 0 0 6px rgba(239,68,68,0); } }
+
+/* ─── 代码块增强 ─── */
+:deep(.code-block) { background: rgba(0,0,0,0.4); border-radius: 8px; padding: 12px; margin: 8px 0; overflow-x: auto; font-family: 'Fira Code', 'Consolas', monospace; font-size: 12px; line-height: 1.5; color: #a5d6ff; position: relative; }
+:deep(.code-lang) { position: absolute; top: 4px; left: 12px; font-size: 10px; color: #6b7280; font-family: inherit; text-transform: uppercase; letter-spacing: 0.5px; }
+:deep(.code-copy-btn) { position: absolute; top: 4px; right: 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; color: #8b8fa3; cursor: pointer; font-size: 12px; padding: 2px 6px; transition: all 0.2s; line-height: 1; }
+:deep(.code-copy-btn:hover) { background: rgba(255,255,255,0.12); color: #f0f0f5; }
 </style>

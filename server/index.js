@@ -21,6 +21,7 @@ const chatRouter = require('./routes/chat')
 const chatHistoryRouter = require('./routes/chat-history')
 const pluginsRouter = require('./routes/plugins')
 const wechatPadProRouter = require('./routes/wechatpadpro')
+const videoRouter = require('./routes/video')
 
 const app = express()
 const PORT = process.env.PORT || 5567
@@ -54,6 +55,7 @@ app.use('/api/chat', chatRouter)
 app.use('/api/chat-history', chatHistoryRouter)
 app.use('/api/plugins', pluginsRouter)
 app.use('/api/wechatpadpro', wechatPadProRouter)
+app.use('/api/video', videoRouter)
 
 // 网络信息API（内网IP+外网IP+端口+当前模型）
 app.get('/api/network-info', async (req, res) => {

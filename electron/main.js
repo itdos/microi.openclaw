@@ -2,9 +2,10 @@
  * Electron 主进程
  * 启动内嵌 Express 服务 → 打开桌面窗口
  */
-const { app, BrowserWindow, shell, dialog } = require('electron')
+const { app, BrowserWindow, shell, dialog, Tray, Menu, nativeImage } = require('electron')
 const path = require('path')
 const fs = require('fs')
+const http = require('http')
 
 // 根据是否打包确定资源路径
 const isPacked = app.isPackaged
@@ -24,6 +25,8 @@ process.env.USER_DATA_DIR = userDataDir
 let mainWindow = null
 let serverInstance = null
 let actualPort = null
+let tray = null
+let isQuitting = false
 
 const BASE_PORT = 5567
 const MAX_PORT_RETRIES = 10
@@ -96,9 +99,87 @@ function createWindow(port) {
   // 阻止 HTML <title> 标签覆盖窗口标题
   mainWindow.on('page-title-updated', (e) => e.preventDefault())
 
+  // 点击关闭按钮时最小化到托盘（而不是退出）
+  mainWindow.on('close', (e) => {
+    if (!isQuitting) {
+      e.preventDefault()
+      mainWindow.hide()
+    }
+  })
+
   mainWindow.on('closed', () => {
     mainWindow = null
   })
+}
+
+/** 创建系统托盘 */
+function createTray() {
+  // 使用 icon.png 创建托盘图标
+  const iconPath = path.join(__dirname, 'icon.png')
+  let trayIcon
+  try {
+    trayIcon = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 })
+  } catch {
+    trayIcon = nativeImage.createEmpty()
+  }
+
+  tray = new Tray(trayIcon)
+  tray.setToolTip('Microi.OpenClaw 吴码小龙虾')
+
+  updateTrayMenu()
+
+  // 双击托盘图标显示窗口
+  tray.on('double-click', () => {
+    if (mainWindow) {
+      mainWindow.show()
+      mainWindow.focus()
+    }
+  })
+}
+
+/** 更新托盘菜单 */
+function updateTrayMenu() {
+  if (!tray) return
+  const menu = Menu.buildFromTemplate([
+    {
+      label: '显示窗口',
+      click: () => { if (mainWindow) { mainWindow.show(); mainWindow.focus() } }
+    },
+    { type: 'separator' },
+    {
+      label: '启动 Gateway',
+      click: () => { if (actualPort) callApi('POST', '/api/service/start') }
+    },
+    {
+      label: '停止 Gateway',
+      click: () => { if (actualPort) callApi('POST', '/api/service/stop') }
+    },
+    {
+      label: '重启 Gateway',
+      click: () => { if (actualPort) callApi('POST', '/api/service/restart') }
+    },
+    { type: 'separator' },
+    {
+      label: '退出',
+      click: () => { isQuitting = true; app.quit() }
+    }
+  ])
+  tray.setContextMenu(menu)
+}
+
+/** 调用内嵌 Express API */
+function callApi(method, apiPath) {
+  const options = {
+    hostname: '127.0.0.1',
+    port: actualPort,
+    path: apiPath,
+    method,
+    headers: { 'Content-Type': 'application/json' }
+  }
+  const req = http.request(options)
+  req.on('error', () => {})
+  if (method === 'POST') req.write('{}')
+  req.end()
 }
 
 // ──── 应用生命周期 ────
@@ -106,6 +187,7 @@ function createWindow(port) {
 app.whenReady().then(async () => {
   try {
     actualPort = await startServer()
+    createTray()
     createWindow(actualPort)
   } catch (err) {
     dialog.showErrorBox('启动失败', `Express 服务器启动失败:\n${err.message}`)
@@ -114,10 +196,11 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => {
-  // macOS 上通常不退出
-  if (process.platform !== 'darwin') {
-    app.quit()
-  }
+  // 托盘模式下不退出
+  if (process.platform === 'darwin') return
+  // Windows/Linux：如果不是主动退出，不真正关闭
+  if (!isQuitting) return
+  app.quit()
 })
 
 app.on('activate', () => {
