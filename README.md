@@ -82,7 +82,7 @@
 <img src="https://static.itdos.com/openclaw/preview/1.5.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/1.macos.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/2.png" style="margin: 5px;" />
-<img src="https://static.itdos.com/openclaw/preview/3.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/服务管理.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/4.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/消息平台.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/定时任务.png" style="margin: 5px;" />
