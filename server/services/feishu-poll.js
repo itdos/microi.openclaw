@@ -136,12 +136,14 @@ async function pullChatMessages(chatId, startTime) {
 }
 
 /** AI 处理消息并回复 */
-async function processMessageWithAI(chatId, userMessage, senderName) {
+async function processMessageWithAI(chatId, userMessage, senderName, platform) {
+  platform = platform || 'feishu'
   try {
     const http = require('http')
     const fs = require('fs')
     const path = require('path')
     const { OPENCLAW_HOME } = require('../utils')
+    const { recordPlatformMessage } = require('./chat-history-store')
 
     // 读取 openclaw.json 获取 gateway 配置
     const cfgFile = path.join(OPENCLAW_HOME, 'openclaw.json')
@@ -203,6 +205,8 @@ async function processMessageWithAI(chatId, userMessage, senderName) {
     })
 
     await sendMessage(chatId, aiReply)
+    // 记录到聊天历史，让 Chat.vue 能看到平台对话
+    recordPlatformMessage(platform, chatId, senderName, userMessage, aiReply, model)
     if (global.broadcastLog) global.broadcastLog(`[飞书] ${senderName}: ${userMessage.slice(0, 50)} → AI 已回复`)
   } catch (e) {
     if (global.broadcastLog) global.broadcastLog(`[飞书] AI 处理失败: ${e.message}`)

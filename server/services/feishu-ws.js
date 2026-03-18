@@ -11,6 +11,7 @@ const feishuPoll = require('./feishu-poll')
 let wsClient = null
 let reconnectTimer = null
 let isRunning = false
+let botOpenId = '' // 缓存机器人 open_id，用于群消息 @判断
 
 /**
  * 获取 WebSocket 连接端点
@@ -101,13 +102,24 @@ async function handleEvent(data) {
       // 检查是否要处理群消息
       const appCfg = readAppConfig()
       const feishuWs = appCfg.feishuWs || {}
-      if (chatType === 'group' && !feishuWs.includeGroup) return
+      if (chatType === 'group' && !feishuWs.includeGroup) {
+        if (global.broadcastLog) global.broadcastLog(`[飞书WS] 群消息已忽略（未开启「处理群消息」选项）`)
+        return
+      }
 
       // 群聊中只响应 @机器人 的消息
       if (chatType === 'group') {
         const mentions = data.event?.message?.mentions || []
-        const isMentioned = mentions.some(m => m.key === '@_all' || m.id?.app_id)
-        if (!isMentioned) return
+        // 判断是否 @了机器人：匹配 bot open_id 或 @all，兜底为只要有 mention 就响应
+        const isMentioned = mentions.some(m =>
+          m.key === '@_all' ||
+          (botOpenId && m.id?.open_id === botOpenId) ||
+          (!botOpenId && m.id?.open_id) // 未缓存 bot open_id 时，任何 @都响应
+        )
+        if (!isMentioned) {
+          if (global.broadcastLog) global.broadcastLog(`[飞书WS] 群消息未 @机器人，已跳过（mentions: ${JSON.stringify(mentions.map(m => m.id?.open_id || m.key))}，botOpenId: ${botOpenId || '未获取'}）`)
+          return
+        }
         // 去掉 @机器人 的文本
         text = text.replace(/@_\w+/g, '').trim()
         if (!text) return
@@ -206,11 +218,26 @@ async function connect() {
   }
 }
 
+/** 获取并缓存机器人 open_id */
+async function fetchBotOpenId() {
+  try {
+    const token = await feishuPoll.getTenantToken()
+    const res = await feishuPoll.feishuRequest('GET', '/bot/v3/info', null, token)
+    if (res?.bot?.open_id) {
+      botOpenId = res.bot.open_id
+      if (global.broadcastLog) global.broadcastLog(`[飞书WS] 机器人 open_id: ${botOpenId}`)
+    }
+  } catch (e) {
+    if (global.broadcastLog) global.broadcastLog(`[飞书WS] 获取机器人信息失败: ${e.message}（群消息 @判断将使用兜底策略）`)
+  }
+}
+
 /** 启动长连接 */
 async function start() {
   if (isRunning) return
   isRunning = true
   if (global.broadcastLog) global.broadcastLog('[飞书WS] 长连接服务启动')
+  await fetchBotOpenId()
   await connect()
 }
 

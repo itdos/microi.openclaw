@@ -7,42 +7,7 @@ const express = require('express')
 const router = express.Router()
 const fs = require('fs')
 const path = require('path')
-const { CONFIG_DIR } = require('../app-config')
-const crypto = require('crypto')
-
-const HISTORY_DIR = path.join(CONFIG_DIR, 'chat-history')
-
-// 确保目录存在
-function ensureDir() {
-  if (!fs.existsSync(HISTORY_DIR)) fs.mkdirSync(HISTORY_DIR, { recursive: true })
-}
-
-/** 校验会话 ID 格式（防止路径遍历） */
-function isValidId(id) {
-  return typeof id === 'string' && /^[a-z0-9]+-[a-f0-9]+$/.test(id)
-}
-
-/** 生成会话 ID */
-function genId() {
-  return Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex')
-}
-
-/** 读取单个会话 */
-function readSession(id) {
-  if (!isValidId(id)) return null
-  const file = path.join(HISTORY_DIR, `${id}.json`)
-  if (!fs.existsSync(file)) return null
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf-8'))
-  } catch { return null }
-}
-
-/** 保存单个会话 */
-function writeSession(session) {
-  ensureDir()
-  const file = path.join(HISTORY_DIR, `${session.id}.json`)
-  fs.writeFileSync(file, JSON.stringify(session, null, 2), 'utf-8')
-}
+const { HISTORY_DIR, ensureDir, isValidId, genId, readSession, writeSession } = require('../services/chat-history-store')
 
 // ─── 获取会话列表（摘要，不含消息体）───
 router.get('/sessions', (req, res) => {
@@ -59,7 +24,8 @@ router.get('/sessions', (req, res) => {
           createdAt: raw.createdAt,
           updatedAt: raw.updatedAt,
           messageCount: (raw.messages || []).length,
-          model: raw.model || ''
+          model: raw.model || '',
+          source: raw.source || ''
         })
       } catch { /* skip broken files */ }
     }

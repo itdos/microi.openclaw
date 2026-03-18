@@ -41,38 +41,15 @@
 |---|---|
 | 🚀 一键部署 | 全自动下载安装 Node.js 22 便携版 + OpenClaw CLI + MinGit，**全程国内加速镜像**，3 分钟完成全套部署 |
 | 💬 AI 对话 | 内置高颜值聊天界面，支持流式输出（SSE），对话数据**完全本地存储** |
-| 🤖 多模型接入 | 内置 **DeepSeek-V3、通义千问、MiniMax、Ollama 本地模型**、GPT-4o、Claude 等一键模板 |
+| 🤖 多模型接入 | 内置 **DeepSeek-V3、通义千问、MiniMax、Ollama 本地模型**、GPT-4o、Claude 等一键模板，填入 API Key 即用；也支持手动填写 Base URL + Key 接入任意 OpenAI 兼容推理服务 |
 | ▶️ 服务管理 | 可视化启停 OpenClaw 网关，实时日志 · 就绪检测 · CPU/内存/网络全维度监控 |
 | ⚙️ AI 模型配置 | 表单模式 + JSON 源码双模式 + 模型模板快选，改完即生效 |
 | 🧩 插件管理 | 可视化插件市场，**一键安装**微信机器人、语音通话、Teams、Matrix 等插件，支持 npm + CDN 双源 |
 | 📢 消息平台 | 飞书机器人集成，支持 **WebSocket 长连接** / 轮询两种模式，自动接收消息并交由 AI 回复 |
-| ⏰ 定时任务 | 多步骤自动化：**AI 写文 → 浏览器发文 → 消息推送**，像搭积木一样组合，内置 6 套模板 |
+| ⏰ 定时任务 | 多步骤自动化：**AI 写文 → 浏览器发文 → 消息推送**，像搭积木一样组合（AI 内容生成、浏览器自动化、HTTP 请求、消息推送、延时等待），内置 6 套模板 |
 | 🧠 技能管理 | 管理 AI 内置技能（命令执行、浏览器、上下文压缩）及可安装技能（联网搜索、记忆、SEO），支持手动安装自定义技能包 |
 | 🌍 浏览器自动化 | 为 AI 赋予「眼睛和手」，headless/headed 模式，CSDN 发文、签到等任务 |
 | 🔗 远程连接 | 接入 [Microi 吾码低代码平台](https://microi.net)，实现云端统一管理多节点 |
-
-### 🧩 插件管理
-
-一键安装，为 AI 赋予各种平台的交互能力：
-
-- 🤖 **微信 AI 机器人** — 自动监控私信/群消息、智能回复、群管理（`@icesword760/openclaw-wechat`）
-- 📞 **AI 语音通话** — 接入实时语音对话（`@openclaw/voice-call`）
-- 👥 **Teams / Matrix / Nostr** — 多平台社交通道无缝集成
-- 📢 **全平台分发** — 文章/消息一键同步推送到多个渠道
-
-### ⏰ 定时任务
-
-像搭积木一样组合多步骤自动化流程：
-
-| 步骤类型 | 典型场景 |
-|---|---|
-| 🤖 AI 生成内容 | 每日自动写技术博客 |
-| 🌐 浏览器自动化 | CSDN 发文、互评互赞 |
-| 📡 HTTP 请求 | 定时签到、健康检查 |
-| 📢 消息推送 | 飞书/企微/钉钉/QQ 通知 |
-| ⏳ 延时等待 | 防风控随机间隔 |
-
-**内置 6 个模板**：AI 写文章 + 推送、每日摘要报告、定时健康检查、CSDN 发文、CSDN 互评互赞、自定义空白任务。
 
 > 💡 **完全独立运行**：无需任何云端服务，开箱即用；也可搭配 **Microi 吾码低代码平台** 实现企业级多节点集中管控。
 
@@ -92,7 +69,8 @@
 <img src="https://static.itdos.com/openclaw/preview/插件管理.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/技能管理.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/7.png" style="margin: 5px;" />
-<img src="https://static.itdos.com/openclaw/preview/8.png" style="margin: 5px;" /> 
+<img src="https://static.itdos.com/openclaw/preview/飞书群聊天.jpg" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/关于.png" style="margin: 5px;" /> 
 
 ---
 
@@ -251,18 +229,6 @@ npm run dev
 3. 全部显示 ✅ 后，进入 **AI 模型配置** 页面
 4. 选择模型模板（如 **DeepSeek V3**），填入 API Key，点击保存
 5. 进入 **服务管理** 点击启动，等待服务就绪提示后即可在 **AI 对话** 中与 AI 畅聊
-
-### 支持的大模型
-
-| 模型 | 配置方式 | 说明 |
-|---|---|---|
-| **DeepSeek-V3** | 内置模板，填 API Key 即可 | 🔥 推荐首选 · 高性价比国产旗舰大模型 |
-| **通义千问 (Qwen)** | 内置模板，填 DashScope API Key | 阿里云通义千问，国内直连稳定 |
-| **MiniMax** | 内置模板，填 API Key 即可 | MiniMax M2.5，国产高质量模型 |
-| **Ollama 本地模型** | 内置模板，填本地地址 | 完全离线运行，数据100%不出本机 |
-| GPT-4o | 内置模板，填 OpenAI Key | OpenAI 系列 |
-| Claude | 内置模板，填 Anthropic Key | Anthropic Claude 系列 |
-| 自定义 | 手动填写 Base URL + Key | 兼容 OpenAI 格式的任意推理服务 |
 
 ---
 

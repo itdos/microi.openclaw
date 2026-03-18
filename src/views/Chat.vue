@@ -28,7 +28,7 @@
           @click="switchSession(s.id)"
         >
           <div class="session-item-main">
-            <div class="session-item-icon">💬</div>
+            <div class="session-item-icon">{{ platformIcon(s.source) }}</div>
             <div class="session-item-info">
               <div class="session-item-title" v-if="editingSessionId !== s.id">{{ s.title || '新对话' }}</div>
               <input
@@ -560,6 +560,12 @@ function formatDate(iso) {
   if (ds === today) return '今天 ' + time
   if (ds === yesterday) return '昨天 ' + time
   return `${d.getMonth() + 1}/${d.getDate()} ${time}`
+}
+
+/** 根据平台来源返回图标 */
+function platformIcon(source) {
+  const icons = { feishu: '🐦', wecom: '🏢', dingtalk: '🔔', qq: '🐧' }
+  return icons[source] || '💬'
 }
 
 // ─── 预设 & 导出 ───
