@@ -10,6 +10,11 @@
     </div>
 
     <div class="login-container">
+      <!-- 关闭按钮 -->
+      <button class="close-btn" @click="skipLogin" title="直接使用，不登录">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
       <!-- 左侧品牌 -->
       <div class="brand-section">
         <div class="brand-content">
@@ -75,7 +80,7 @@
 
           <!-- 跳过登录 -->
           <div class="skip-login">
-            <button class="skip-btn" @click="skipLogin">暂不登录，直接使用</button>
+            <button class="skip-btn" @click="skipLogin">⏩ 跳过登录，直接使用</button>
           </div>
 
           <div class="agreement">
@@ -252,6 +257,8 @@ onUnmounted(() => { if (animFrame) cancelAnimationFrame(animFrame); if (smsTimer
 @keyframes float { 0%,100% { transform: translate(0,0); } 50% { transform: translate(30px,-20px); } }
 
 .login-container { position: relative; z-index: 1; display: flex; width: 880px; max-width: 95vw; min-height: 520px; background: rgba(15,17,23,0.85); border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; backdrop-filter: blur(20px); overflow: hidden; }
+.close-btn { position: absolute; top: 16px; right: 16px; z-index: 10; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); color: #8b8fa3; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+.close-btn:hover { background: rgba(255,255,255,0.12); color: #f0f0f5; border-color: rgba(255,255,255,0.2); transform: scale(1.1); }
 
 .brand-section { flex: 0 0 340px; padding: 48px 36px; display: flex; align-items: center; background: linear-gradient(135deg, rgba(239,68,68,0.06), rgba(249,115,22,0.04)); border-right: 1px solid rgba(255,255,255,0.04); }
 .brand-logo { font-size: 56px; margin-bottom: 12px; }
@@ -300,8 +307,8 @@ onUnmounted(() => { if (animFrame) cancelAnimationFrame(animFrame); if (smsTimer
 .qr-sub { font-size: 12px !important; color: #4b5563 !important; }
 
 .skip-login { text-align: center; margin: 16px 0 12px; }
-.skip-btn { background: none; border: 1px solid rgba(255,255,255,0.08); color: #6b7280; padding: 8px 20px; border-radius: 8px; cursor: pointer; font-size: 12px; transition: all 0.2s; }
-.skip-btn:hover { color: #d0d4e0; border-color: rgba(255,255,255,0.15); }
+.skip-btn { background: rgba(249,115,22,0.08); border: 1px solid rgba(249,115,22,0.25); color: #f97316; padding: 10px 24px; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s; width: 100%; }
+.skip-btn:hover { background: rgba(249,115,22,0.15); border-color: rgba(249,115,22,0.4); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(249,115,22,0.15); }
 
 .agreement { font-size: 11px; color: #4b5563; text-align: center; }
 .agreement a { color: #f97316; text-decoration: none; }

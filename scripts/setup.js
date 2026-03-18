@@ -6,7 +6,7 @@ const path = require('path');
 const fs = require('fs');
 
 const OPENCLAW_DIR = path.resolve(__dirname, '..', 'OpenClaw');
-const REPO_URL = 'https://github.com/miaoxworld/OpenClaw.git';
+const REPO_URL = 'https://github.com/openclaw/openclaw.git';
 
 function main() {
   // 已存在则跳过
