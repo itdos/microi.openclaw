@@ -9,6 +9,8 @@ const { readAppConfig, saveAppConfig } = require('../app-config')
 let pollTimer = null
 let tenantToken = ''
 let tokenExpireAt = 0
+let appToken = ''
+let appTokenExpireAt = 0
 
 /** 飞书 API 请求封装 */
 function feishuRequest(method, path, body, token) {
@@ -41,6 +43,23 @@ function feishuRequest(method, path, body, token) {
     if (data) req.write(data)
     req.end()
   })
+}
+
+/** 获取 app_access_token（长连接 WS 端点使用，自动缓存） */
+async function getAppToken() {
+  if (appToken && Date.now() < appTokenExpireAt - 300000) return appToken
+  const appCfg = readAppConfig()
+  const feishuCfg = (appCfg.channels || {}).feishu || {}
+  const appId = feishuCfg.appId
+  const appSecret = feishuCfg.appSecret
+  if (!appId || !appSecret) throw new Error('飞书 App ID 或 App Secret 未配置')
+  const res = await feishuRequest('POST', '/auth/v3/app_access_token/internal', {
+    app_id: appId,
+    app_secret: appSecret
+  })
+  appToken = res.app_access_token
+  appTokenExpireAt = Date.now() + (res.expire - 60) * 1000
+  return appToken
 }
 
 /** 获取 tenant_access_token（自动缓存，过期前 5 分钟刷新） */
@@ -272,6 +291,7 @@ function autoStart() {
 module.exports = {
   feishuRequest,
   getTenantToken,
+  getAppToken,
   sendMessage,
   startPolling,
   stopPolling,

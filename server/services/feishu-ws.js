@@ -10,7 +10,6 @@ const feishuPoll = require('./feishu-poll')
 
 let wsClient = null
 let reconnectTimer = null
-let heartbeatTimer = null
 let isRunning = false
 
 /**
@@ -19,7 +18,16 @@ let isRunning = false
  * 注意：此端点不在 /open-apis 前缀下，需直接请求
  */
 async function getWsEndpoint() {
-  const token = await feishuPoll.getTenantToken()
+  // 长连接端点需要 app_access_token（非 tenant_access_token）
+  const token = await feishuPoll.getAppToken()
+  const appCfg = readAppConfig()
+  const feishuCfg = appCfg.channels?.feishu || {}
+  const appId = feishuCfg.appId
+  const appSecret = feishuCfg.appSecret
+  if (!appId || !appSecret) throw new Error('飞书 App ID 或 App Secret 未配置')
+  // 飞书长连接端点需同时提供 AppID 和 AppSecret
+  const body = JSON.stringify({ AppID: appId, AppSecret: appSecret })
+
   const res = await new Promise((resolve, reject) => {
     const req = https.request({
       hostname: 'open.feishu.cn',
@@ -27,6 +35,7 @@ async function getWsEndpoint() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(body),
         'Authorization': `Bearer ${token}`
       },
       timeout: 15000
@@ -47,6 +56,7 @@ async function getWsEndpoint() {
     })
     req.on('error', e => reject(new Error('飞书长连接端点请求失败: ' + e.message)))
     req.on('timeout', () => { req.destroy(); reject(new Error('飞书长连接端点请求超时')) })
+    req.write(body)
     req.end()
   })
   if (!res?.data?.URL) {
@@ -118,7 +128,7 @@ async function handleEvent(data) {
  */
 async function connect() {
   if (wsClient) {
-    try { wsClient.close() } catch {}
+    try { wsClient.removeAllListeners(); wsClient.close() } catch {}
     wsClient = null
   }
 
@@ -135,32 +145,31 @@ async function connect() {
     })
 
     wsClient.on('open', () => {
-      if (global.broadcastLog) global.broadcastLog('[飞书WS] ✅ 已连接')
-      // 启动心跳
-      if (heartbeatTimer) clearInterval(heartbeatTimer)
-      heartbeatTimer = setInterval(() => {
-        if (wsClient?.readyState === WebSocket.OPEN) {
-          wsClient.ping()
-        }
-      }, 30000)
+      if (global.broadcastLog) global.broadcastLog('[飞书WS] ✅ WebSocket 已建立')
     })
 
     wsClient.on('message', (raw) => {
       try {
-        const data = JSON.parse(raw.toString())
+        const frame = JSON.parse(raw.toString())
 
-        // 心跳 pong
-        if (data.type === 'pong') return
-
-        // 飞书 WS 协议：先收到 connect 确认
-        if (data.type === 'connect') {
-          if (global.broadcastLog) global.broadcastLog(`[飞书WS] 连接确认，service_id: ${data.service_id || 'N/A'}`)
+        // 飞书 WS 协议：服务端 ping → 客户端 pong（应用层心跳）
+        if (frame.method === 'ping') {
+          if (wsClient?.readyState === WebSocket.OPEN) {
+            wsClient.send(JSON.stringify({ type: 2, method: 'pong', data: frame.data || {} }))
+          }
           return
         }
 
-        // 事件消息
-        if (data.header?.event_type) {
-          handleEvent(data)
+        // 连接确认帧（无 method，data 中含 service_id）
+        const frameData = typeof frame.data === 'string' ? (() => { try { return JSON.parse(frame.data) } catch { return frame.data } })() : frame.data
+        if (frameData?.service_id || frameData?.conn_id) {
+          if (global.broadcastLog) global.broadcastLog(`[飞书WS] 连接确认，service_id: ${frameData.service_id || 'N/A'}`)
+          return
+        }
+
+        // 事件消息：data 字段为 JSON 字符串，需二次解析
+        if (frameData && typeof frameData === 'object' && frameData.header?.event_type) {
+          handleEvent(frameData)
         }
       } catch (e) {
         if (global.broadcastLog) global.broadcastLog(`[飞书WS] 消息解析失败: ${e.message}`)
@@ -169,7 +178,6 @@ async function connect() {
 
     wsClient.on('close', (code, reason) => {
       if (global.broadcastLog) global.broadcastLog(`[飞书WS] 连接关闭 (${code})${reason ? ': ' + reason : ''}`)
-      if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null }
 
       // 自动重连
       if (isRunning) {
@@ -207,12 +215,19 @@ async function start() {
 function stop() {
   isRunning = false
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
-  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null }
   if (wsClient) {
     try { wsClient.close() } catch {}
     wsClient = null
   }
   if (global.broadcastLog) global.broadcastLog('[飞书WS] 长连接服务已停止')
+}
+
+/** 手动重连（断开后重新建立连接） */
+async function reconnect() {
+  if (global.broadcastLog) global.broadcastLog('[飞书WS] 手动重连...')
+  stop()
+  isRunning = true
+  await connect()
 }
 
 /** 获取状态 */
@@ -242,4 +257,4 @@ function autoStart() {
 // 导出 processMessageWithAI 供外部使用
 feishuPoll.processMessageWithAI = feishuPoll.processMessageWithAI
 
-module.exports = { start, stop, getStatus, autoStart }
+module.exports = { start, stop, reconnect, getStatus, autoStart }

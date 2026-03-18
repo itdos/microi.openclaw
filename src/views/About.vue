@@ -4,7 +4,7 @@
       <!-- Header -->
       <div class="about-header">
         <div class="app-logo">🦞</div>
-        <h1 class="app-name">Microi.OpenClaw</h1>
+        <h1 class="app-name">Microi.OpenClaw 吾码小龙虾</h1>
         <p class="app-desc">OpenClaw 本地管理工具 —— AI 智能助手网关 · 一键环境搭建 · 多模型接入 · 定时任务自动化</p>
         <div class="badge-row">
           <span class="badge blue">Windows / macOS / Linux</span>

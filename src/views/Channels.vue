@@ -45,6 +45,54 @@
           <div v-if="id === 'feishu'" class="feishu-hint">
             💡 配置好 App ID 和 App Secret 后，请先在飞书中搜索该应用并发一条消息建立会话，然后点「📤 发送测试消息」验证配置
           </div>
+
+          <!-- ========== 飞书消息接收模式（内嵌在飞书配置卡片中） ========== -->
+          <div v-if="id === 'feishu'" class="feishu-recv-section">
+            <h4 class="recv-title">🐦 消息接收（无需公网 IP）</h4>
+
+            <!-- 模式切换 -->
+            <div class="cfg-row">
+              <span class="cfg-label">接收模式</span>
+              <el-radio-group v-model="feishuMode" @change="switchFeishuMode" class="feishu-mode-radio">
+                <el-radio value="ws">长连接（推荐）</el-radio>
+                <el-radio value="poll">轮询</el-radio>
+              </el-radio-group>
+            </div>
+
+            <!-- 长连接模式 -->
+            <template v-if="feishuMode === 'ws'">
+              <p class="sec-desc">通过 WebSocket 长连接实时接收飞书消息，需在飞书开放平台 → 事件订阅 → 选择「长连接」模式</p>
+              <div class="cfg-row"><span class="cfg-label">启用长连接</span><el-switch v-model="feishuWs.enabled" @change="saveFeishuWs" /></div>
+              <div class="cfg-row" v-if="feishuWs.enabled"><span class="cfg-label">监听群消息</span><el-switch v-model="feishuWs.includeGroup" @change="saveFeishuWs" /><span class="cfg-hint-inline">开启后 AI 也会回复群聊中 @机器人 的消息</span></div>
+              <div class="cfg-row" v-if="feishuWs.enabled">
+                <span class="cfg-label">连接状态</span>
+                <span v-if="feishuWs.running" class="poll-status-on">🟢 已连接</span>
+                <span v-else-if="feishuWs.connecting" class="poll-status-connecting">🟡 连接中...</span>
+                <span v-else class="poll-status-off">🔴 未连接</span>
+                <el-button v-if="feishuWs.running || feishuWs.connecting" class="btn-ghost" size="small" :loading="feishuWsDisconnecting" @click="disconnectFeishuWs" style="margin-left:12px">⏹ 断开</el-button>
+                <el-button v-if="!feishuWs.connecting" class="btn-ghost" size="small" :loading="feishuWsReconnecting" @click="reconnectFeishuWs" style="margin-left:8px">🔄 {{ feishuWs.running ? '重连' : '连接' }}</el-button>
+              </div>
+            </template>
+
+            <!-- 轮询模式 -->
+            <template v-if="feishuMode === 'poll'">
+              <p class="sec-desc">定时拉取飞书新消息并转发给 AI 处理，适合不便开启长连接的场景</p>
+              <div class="cfg-row"><span class="cfg-label">启用轮询</span><el-switch v-model="feishuPoll.enabled" @change="saveFeishuPoll" /></div>
+              <div class="cfg-row" v-if="feishuPoll.enabled"><span class="cfg-label">轮询间隔</span><el-select v-model="feishuPoll.interval" class="cfg-input" style="width:160px" @change="saveFeishuPoll">
+                <el-option :label="'10 秒'" :value="10" />
+                <el-option :label="'20 秒'" :value="20" />
+                <el-option :label="'30 秒（推荐）'" :value="30" />
+                <el-option :label="'60 秒'" :value="60" />
+                <el-option :label="'120 秒'" :value="120" />
+              </el-select></div>
+              <div class="cfg-row" v-if="feishuPoll.enabled"><span class="cfg-label">监听群消息</span><el-switch v-model="feishuPoll.includeGroup" @change="saveFeishuPoll" /><span class="cfg-hint-inline">开启后 AI 也会回复群聊中的消息</span></div>
+              <div class="cfg-row" v-if="feishuPoll.enabled">
+                <span class="cfg-label">运行状态</span>
+                <span :class="feishuPoll.running ? 'poll-status-on' : 'poll-status-off'">{{ feishuPoll.running ? '🟢 轮询中' : '🔴 已停止' }}</span>
+                <el-button class="btn-ghost" size="small" :loading="feishuPollTesting" @click="testFeishuPoll" style="margin-left:12px">🔍 立即测试一次</el-button>
+              </div>
+            </template>
+          </div>
         </div>
       </div>
     </div>
@@ -59,51 +107,6 @@
       </ul>
     </div>
 
-    <!-- ========== 飞书消息接收模式 ========== -->
-    <div class="feishu-poll-section" v-if="channels.feishu?.enabled">
-      <h3 class="sec-title">🐦 飞书消息接收（无需公网 IP）</h3>
-
-      <!-- 模式切换 -->
-      <div class="cfg-row">
-        <span class="cfg-label">接收模式</span>
-        <el-radio-group v-model="feishuMode" @change="switchFeishuMode" class="feishu-mode-radio">
-          <el-radio value="ws">长连接（推荐）</el-radio>
-          <el-radio value="poll">轮询</el-radio>
-        </el-radio-group>
-      </div>
-
-      <!-- 长连接模式 -->
-      <template v-if="feishuMode === 'ws'">
-        <p class="sec-desc">通过 WebSocket 长连接实时接收飞书消息，需在飞书开放平台 → 事件订阅 → 选择「长连接」模式</p>
-        <div class="cfg-row"><span class="cfg-label">启用长连接</span><el-switch v-model="feishuWs.enabled" @change="saveFeishuWs" /></div>
-        <div class="cfg-row" v-if="feishuWs.enabled"><span class="cfg-label">监听群消息</span><el-switch v-model="feishuWs.includeGroup" @change="saveFeishuWs" /><span class="cfg-hint-inline">开启后 AI 也会回复群聊中 @机器人 的消息</span></div>
-        <div class="cfg-row" v-if="feishuWs.enabled">
-          <span class="cfg-label">连接状态</span>
-          <span v-if="feishuWs.running" class="poll-status-on">🟢 已连接</span>
-          <span v-else-if="feishuWs.connecting" class="poll-status-connecting">🟡 连接中...</span>
-          <span v-else class="poll-status-off">🔴 未连接</span>
-        </div>
-      </template>
-
-      <!-- 轮询模式 -->
-      <template v-if="feishuMode === 'poll'">
-        <p class="sec-desc">定时拉取飞书新消息并转发给 AI 处理，适合不便开启长连接的场景</p>
-        <div class="cfg-row"><span class="cfg-label">启用轮询</span><el-switch v-model="feishuPoll.enabled" @change="saveFeishuPoll" /></div>
-        <div class="cfg-row" v-if="feishuPoll.enabled"><span class="cfg-label">轮询间隔</span><el-select v-model="feishuPoll.interval" class="cfg-input" style="width:160px" @change="saveFeishuPoll">
-          <el-option :label="'10 秒'" :value="10" />
-          <el-option :label="'20 秒'" :value="20" />
-          <el-option :label="'30 秒（推荐）'" :value="30" />
-          <el-option :label="'60 秒'" :value="60" />
-          <el-option :label="'120 秒'" :value="120" />
-        </el-select></div>
-        <div class="cfg-row" v-if="feishuPoll.enabled"><span class="cfg-label">监听群消息</span><el-switch v-model="feishuPoll.includeGroup" @change="saveFeishuPoll" /><span class="cfg-hint-inline">开启后 AI 也会回复群聊中的消息</span></div>
-        <div class="cfg-row" v-if="feishuPoll.enabled">
-          <span class="cfg-label">运行状态</span>
-          <span :class="feishuPoll.running ? 'poll-status-on' : 'poll-status-off'">{{ feishuPoll.running ? '🟢 轮询中' : '🔴 已停止' }}</span>
-          <el-button class="btn-ghost" size="small" :loading="feishuPollTesting" @click="testFeishuPoll" style="margin-left:12px">🔍 立即测试一次</el-button>
-        </div>
-      </template>
-    </div>
   </div>
 </template>
 
@@ -126,6 +129,8 @@ const feishuSending = ref(false)
 
 // 飞书长连接
 const feishuWs = reactive({ enabled: false, includeGroup: false, running: false, connecting: false })
+const feishuWsReconnecting = ref(false)
+const feishuWsDisconnecting = ref(false)
 
 async function loadChannels() {
   try {
@@ -219,6 +224,31 @@ async function saveFeishuWs() {
   } catch (e) { ElMessage.error('保存失败: ' + e.message) }
 }
 
+async function disconnectFeishuWs() {
+  feishuWsDisconnecting.value = true
+  try {
+    const res = await fetch('/api/channels/feishu-ws/disconnect', { method: 'POST' })
+    const data = await res.json()
+    if (data.success) ElMessage.success(data.message)
+    else ElMessage.error(data.message)
+    await loadFeishuWs()
+  } catch (e) { ElMessage.error('断开失败: ' + e.message) }
+  finally { feishuWsDisconnecting.value = false }
+}
+
+async function reconnectFeishuWs() {
+  feishuWsReconnecting.value = true
+  try {
+    const res = await fetch('/api/channels/feishu-ws/reconnect', { method: 'POST' })
+    const data = await res.json()
+    if (data.success) ElMessage.success(data.message)
+    else ElMessage.error(data.message)
+    // 延迟一下再刷新状态，给连接建立时间
+    setTimeout(() => loadFeishuWs(), 2000)
+  } catch (e) { ElMessage.error('重连失败: ' + e.message) }
+  finally { feishuWsReconnecting.value = false }
+}
+
 function switchFeishuMode(mode) {
   // 切换时如果另一个模式正在运行，提示用户
   if (mode === 'ws' && feishuPoll.running) {
@@ -298,6 +328,8 @@ onActivated(async () => {
 .btn-ghost { background: rgba(255,255,255,0.04) !important; color: #8b8fa3 !important; border: 1px solid rgba(255,255,255,0.08) !important; border-radius: 10px !important; }
 
 .feishu-poll-section { margin-top: 20px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 18px; }
+.feishu-recv-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.06); }
+.recv-title { font-size: 14px; font-weight: 600; color: #d0d4e0; margin: 0 0 12px 0; }
 .sec-desc { font-size: 12px; color: #6b7280; margin-bottom: 14px; }
 .poll-status-on { color: #22c55e; font-size: 13px; }
 .poll-status-off { color: #6b7280; font-size: 13px; }

@@ -116,7 +116,9 @@
         </div>
 
         <!-- 消息列表 -->
-        <div v-for="(msg, i) in messages" :key="i" :class="['msg-row', msg.role]">
+        <div v-for="(msg, i) in messages" :key="i"
+          v-memo="[msg.content, msg.role, msg.tokens]"
+          :class="['msg-row', msg.role]">
           <div class="msg-avatar">{{ msg.role === 'user' ? '👤' : '🦞' }}</div>
           <div class="msg-bubble">
             <div class="msg-content" v-html="renderMarkdown(msg.content)"></div>
@@ -305,6 +307,8 @@ let abortController = null
 const sessionList = ref([])
 const currentSessionId = ref('')
 const currentSession = ref(null)
+const sessionCache = new Map() // 已加载会话的消息缓存（避免重复请求）
+const MAX_SESSION_CACHE = 30 // 最多缓存 30 个会话，避免内存无限增长
 const sidebarCollapsed = ref(false)
 const editingSessionId = ref('')
 const editingTitle = ref('')
@@ -392,8 +396,18 @@ async function createSession() {
 }
 
 async function switchSession(id) {
-  // 切换前先保存当前会话
-  await saveCurrentSession()
+  // 保存当前会话——后台执行，不阻塞切换
+  saveCurrentSession()
+  // 命中缓存时直接渲染，无需等待网络
+  if (sessionCache.has(id)) {
+    const cached = sessionCache.get(id)
+    currentSessionId.value = cached.session.id
+    currentSession.value = cached.session
+    messages.value = cached.messages
+    systemPrompt.value = cached.session.systemPrompt || ''
+    scrollToBottom()
+    return
+  }
   try {
     const res = await fetch('/api/chat-history/sessions/' + id)
     const data = await res.json()
@@ -402,6 +416,12 @@ async function switchSession(id) {
       currentSession.value = data.session
       messages.value = data.session.messages || []
       systemPrompt.value = data.session.systemPrompt || ''
+      sessionCache.set(id, { session: data.session, messages: messages.value })
+      // LRU 淘汰：超出限制时删除最早的缓存
+      if (sessionCache.size > MAX_SESSION_CACHE) {
+        const firstKey = sessionCache.keys().next().value
+        sessionCache.delete(firstKey)
+      }
       scrollToBottom()
     }
   } catch { /* ignore */ }
@@ -432,10 +452,19 @@ async function saveCurrentSession() {
   } catch { /* ignore */ }
 }
 
-/** 防抖保存：发完消息后延迟 1 秒保存 */
+/** 防抖保存：发完消息后延迟 1 秒保存，同时更新缓存 */
 function debounceSave() {
   if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = setTimeout(saveCurrentSession, 1000)
+  saveTimer = setTimeout(() => {
+    // 更新缓存中的消息（避免下次切回来使用旧数据）
+    if (currentSessionId.value) {
+      sessionCache.set(currentSessionId.value, {
+        session: currentSession.value,
+        messages: messages.value
+      })
+    }
+    saveCurrentSession()
+  }, 1000)
 }
 
 async function deleteSession(id) {
@@ -449,6 +478,7 @@ async function deleteSession(id) {
       currentSession.value = null
       messages.value = []
     }
+    sessionCache.delete(id)
     await loadSessionList()
     // 自动切到最近一个
     if (!currentSessionId.value && sessionList.value.length) {
@@ -467,6 +497,7 @@ async function clearAllSessions() {
     currentSessionId.value = ''
     currentSession.value = null
     messages.value = []
+    sessionCache.clear()
     ElMessage.success('历史已清空')
   } catch { /* ignore */ }
 }

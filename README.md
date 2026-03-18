@@ -161,7 +161,68 @@ microi.openclaw/
 | Windows | [Microi.OpenClaw Setup.exe](https://gitee.com/microi-net/microi.openclaw/releases) |
 | macOS (Intel) | [Microi.OpenClaw.dmg (x64)](https://gitee.com/microi-net/microi.openclaw/releases) |
 | macOS (Apple Silicon) | [Microi.OpenClaw-arm64.dmg](https://gitee.com/microi-net/microi.openclaw/releases) |
-| Linux | [Microi.OpenClaw.AppImage](https://gitee.com/microi-net/microi.openclaw/releases) |
+| Linux (AppImage) | [Microi.OpenClaw.AppImage](https://gitee.com/microi-net/microi.openclaw/releases) |
+| Linux (deb) | [microi-openclaw.deb](https://gitee.com/microi-net/microi.openclaw/releases) |
+
+#### Linux 安装部署
+
+**方式一：AppImage（推荐，免安装）**
+
+```bash
+# 下载后赋予执行权限
+chmod +x Microi.OpenClaw-*.AppImage
+
+# 直接运行（带图形界面的桌面环境）
+./Microi.OpenClaw-*.AppImage
+
+# 如果运行报错 FUSE，使用 --no-sandbox 参数
+./Microi.OpenClaw-*.AppImage --no-sandbox
+```
+
+**方式二：deb 包安装（Ubuntu / Debian）**
+
+```bash
+sudo dpkg -i microi-openclaw_*.deb
+# 如有依赖缺失，执行：
+sudo apt-get install -f
+```
+
+**方式三：无图形界面的服务器（纯命令行部署）**
+
+如果你的 Linux 服务器没有桌面环境，可以直接运行后端服务：
+
+```bash
+# 1. 安装 Node.js 22（推荐使用 nvm）
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+source ~/.bashrc
+nvm install 22
+
+# 2. 安装 OpenClaw CLI
+npm install -g openclaw@latest --registry https://registry.npmmirror.com
+
+# 3. 克隆项目并安装依赖
+git clone https://gitee.com/microi-net/microi.openclaw.git
+cd microi.openclaw
+npm install --registry https://registry.npmmirror.com
+
+# 4. 构建前端
+npm run build:web
+
+# 5. 启动服务（前端 + 后端管理面板）
+npm run start
+# 服务默认监听 5567 端口，浏览器访问 http://你的服务器IP:5567 即可打开管理界面
+```
+
+> 💡 **后台运行提示**：可使用 `nohup`、`screen`、`tmux` 或 `pm2` 保持服务常驻：
+> ```bash
+> # 使用 pm2（推荐）
+> npm install -g pm2
+> pm2 start server/index.js --name openclaw -- --production
+> pm2 save && pm2 startup
+>
+> # 或使用 nohup
+> nohup npm run start > openclaw.log 2>&1 &
+> ```
 
 ### 开发者
 
@@ -335,6 +396,22 @@ npm install -g openclaw@latest --registry https://registry.npmmirror.com
 ### Q: 如何从外网访问？
 
 侧边栏底部显示当前服务的内网 IP 和端口。在路由器设置端口映射（将外网端口映射到该 IP:端口）即可外网访问。
+
+### Q: Linux 服务器（无桌面）如何部署？
+
+不需要 Electron 桌面环境，直接用 Node.js 运行后端即可。详见上方「**无图形界面的服务器（纯命令行部署）**」章节，通过浏览器访问管理界面。
+
+### Q: Linux 运行 AppImage 报 FUSE 相关错误？
+
+较新版本的 Linux 可能未预装 FUSE：
+```bash
+# Ubuntu/Debian
+sudo apt-get install fuse libfuse2
+# CentOS/RHEL
+sudo yum install fuse fuse-libs
+# 或直接加 --no-sandbox 参数运行
+./Microi.OpenClaw-*.AppImage --no-sandbox
+```
 
 ### Q: 安装插件超时或失败？
 

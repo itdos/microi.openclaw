@@ -249,4 +249,25 @@ router.post('/feishu-ws', async (req, res) => {
   }
 })
 
+// POST /api/channels/feishu-ws/reconnect - 手动重连飞书长连接
+router.post('/feishu-ws/reconnect', async (req, res) => {
+  try {
+    const appCfg = readAppConfig()
+    const feishuCfg = (appCfg.channels || {}).feishu || {}
+    if (!feishuCfg.appId || !feishuCfg.appSecret) {
+      return res.json({ success: false, message: '请先配置飞书 App ID 和 App Secret' })
+    }
+    await feishuWs.reconnect()
+    res.json({ success: true, message: '飞书长连接正在重新连接' })
+  } catch (e) {
+    res.json({ success: false, message: '重连失败: ' + e.message })
+  }
+})
+
+// POST /api/channels/feishu-ws/disconnect - 手动断开飞书长连接（不改变 enabled 配置）
+router.post('/feishu-ws/disconnect', (req, res) => {
+  feishuWs.stop()
+  res.json({ success: true, message: '飞书长连接已断开' })
+})
+
 module.exports = router

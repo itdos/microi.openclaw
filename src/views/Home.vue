@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <div class="page-header">
-      <h1 class="title">🦞 OpenClaw 本地管理</h1>
+      <h1 class="title">🦞 OpenClaw 吾码小龙虾</h1>
       <p class="subtitle">一键环境搭建与服务管理工具</p>
     </div>
 

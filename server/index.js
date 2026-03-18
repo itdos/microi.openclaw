@@ -1,5 +1,5 @@
 /**
- * OpenClaw 本地管理服务端
+ * OpenClaw 吾码小龙虾 服务端
  * Express + WebSocket 提供API和实时日志推送
  */
 const express = require('express')

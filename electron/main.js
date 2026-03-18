@@ -69,7 +69,7 @@ function createWindow(port) {
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    title: `OpenClaw 本地管理 V${appVersion}`,
+    title: `OpenClaw 吾码小龙虾 V${appVersion}`,
     icon: path.join(__dirname, 'icon.png'),
     backgroundColor: '#0a0a0f',
     webPreferences: {
