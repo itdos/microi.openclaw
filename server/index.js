@@ -26,6 +26,7 @@ const channelsRouter = require('./routes/channels')
 const authRouter = require('./routes/auth')
 const fileRouter = require('./routes/file')
 const tasksRouter = require('./routes/tasks')
+const skillsRouter = require('./routes/skills')
 
 const app = express()
 const PORT = process.env.PORT || 5567
@@ -64,6 +65,7 @@ app.use('/api/channels', channelsRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/file', fileRouter)
 app.use('/api/tasks', tasksRouter)
+app.use('/api/skills', skillsRouter)
 
 // 网络信息API（内网IP+外网IP+端口+当前模型）
 app.get('/api/network-info', async (req, res) => {
@@ -151,6 +153,16 @@ const schedulerEngine = require('./scheduler/engine')
 const { registerAll } = require('./scheduler/executors')
 registerAll(schedulerEngine)
 schedulerEngine.init()
+
+// 初始化飞书轮询服务
+try { require('./services/feishu-poll').autoStart() } catch (e) {
+  if (global.broadcastLog) global.broadcastLog(`[飞书轮询] 自动启动失败: ${e.message}`)
+}
+
+// 初始化飞书长连接服务
+try { require('./services/feishu-ws').autoStart() } catch (e) {
+  if (global.broadcastLog) global.broadcastLog(`[飞书WS] 自动启动失败: ${e.message}`)
+}
 
 // 生产/Electron 模式的 SPA fallback
 if (isProduction) {

@@ -275,7 +275,7 @@ const TASK_TEMPLATES = [
   {
     id: 'tpl_browser_csdn',
     name: '🌐 CSDN 发文（浏览器自动化）',
-    desc: 'AI 写文章后通过浏览器自动发布到 CSDN',
+    desc: 'AI 写文章后通过有头浏览器自动发布到 CSDN（需先手动登录一次 CSDN，浏览器会记住登录状态）',
     cron: '0 10 * * *',
     cronDesc: '每天 10:00',
     steps: [
@@ -288,7 +288,7 @@ const TASK_TEMPLATES = [
       {
         type: 'browser-action',
         name: '浏览器发布到 CSDN',
-        config: { instruction: '请打开 CSDN (https://editor.csdn.net/md)，登录我的账号，新建文章，将以下内容粘贴进去并发布：\n\n{{article}}' }
+        config: { instruction: '请打开 CSDN 编辑器 (https://editor.csdn.net/md)，如果需要登录请提示用户手动登录。新建文章，将以下内容粘贴到编辑器中，设置好标题和标签后发布：\n\n{{article}}' }
       },
       {
         type: 'channel-notify',
@@ -300,14 +300,14 @@ const TASK_TEMPLATES = [
   {
     id: 'tpl_browser_csdn_comment',
     name: '💬 CSDN 互评互赞（浏览器自动化）',
-    desc: '自动浏览 CSDN 推荐文章，AI 生成针对性评论',
+    desc: '有头浏览器自动浏览 CSDN 文章并评论点赞（需先手动登录一次 CSDN）',
     cron: '0 11 * * *',
     cronDesc: '每天 11:00',
     steps: [
       {
         type: 'browser-action',
         name: '浏览 CSDN 并评论',
-        config: { instruction: '请打开 CSDN 首页 (https://www.csdn.net)，浏览推荐的技术文章（前5篇），对每篇文章：1) 阅读标题和内容摘要 2) 生成一条有见地的评论（20-50字，不要套话）3) 提交评论 4) 点赞。每篇之间间隔 30-60 秒。' }
+        config: { instruction: '请打开 CSDN 首页 (https://www.csdn.net)，浏览推荐的技术文章（前5篇），对每篇文章：1) 阅读标题和内容摘要 2) 生成一条有见地的评论（20-50字，不要套话）3) 提交评论 4) 点赞。每篇文章之间间隔 30-60 秒，模拟真人浏览节奏。' }
       },
       {
         type: 'channel-notify',

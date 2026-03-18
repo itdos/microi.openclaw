@@ -56,7 +56,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { HomeFilled, Monitor, Setting, Document, Connection, Link, ChatLineSquare, Box, InfoFilled, ShoppingCart, Timer } from '@element-plus/icons-vue'
+import { HomeFilled, Monitor, Setting, Document, Connection, Link, ChatLineSquare, Box, InfoFilled, ShoppingCart, Timer, MagicStick } from '@element-plus/icons-vue'
 
 const serverRunning = ref(false)
 const networkInfo = ref({ lanIp: '', wanIp: '', port: '' })
@@ -75,6 +75,7 @@ const menus = [
   { path: '/channels', title: '消息平台', icon: 'Connection' },
   { path: '/tasks', title: '定时任务', icon: 'Timer' },
   { path: '/plugins', title: '插件管理', icon: 'Box' },
+  { path: '/skills', title: '技能管理', icon: 'MagicStick' },
   { path: '/purchase', title: '额度购买', icon: 'ShoppingCart' },
   { path: '/logs', title: '实时日志', icon: 'Document' },
   { path: '/remote', title: '远程连接', icon: 'Link' },

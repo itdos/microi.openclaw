@@ -12,7 +12,7 @@
   <img src="https://static.itdos.com/openclaw/preview/Express-4.x-lightgrey.svg" />
   <img src="https://static.itdos.com/openclaw/preview/license-MIT-orange.svg" />
   <img src="https://static.itdos.com/openclaw/preview/国内网络-直连可用-brightgreen.svg" />
-  <a href="https://qun.qq.com/universal-share/share?ac=1&authKey=kV1duuyq6mvmOdBZHXuwrOAXxmYjdg4ga33HKNefIfjCv4dsPRpi7BbDeS8rPCCd&busi_data=eyJncm91cENvZGUiOiI1MTA1MDA1NSIsInRva2VuIjoiMk52UzB6aWNYdnhJb3pVODdDbmVFQWZLeFhCSEltbkcrcWczcVBSVEFKTjJONlVQcXZvbDQzakhrR01IUEFEZiIsInVpbiI6Ijk3MzcwMiJ9&data=gr7BMtLgNqPpYNpN7ChH4JwREChPjZHlxLGlGm81aCsONvAFCIM3K60QG2l1WZtJQEZghRjFYRlCDHPSUPzkDQ&svctype=4&tempid=h5_group_info" target="_blank"><img src="https://img.shields.io/badge/QQ交流群-51050055-12B7F5?logo=tencentqq&logoColor=white" /></a>
+  <a href="https://qun.qq.com/universal-share/share?ac=1&authKey=kV1duuyq6mvmOdBZHXuwrOAXxmYjdg4ga33HKNefIfjCv4dsPRpi7BbDeS8rPCCd&busi_data=eyJncm91cENvZGUiOiI1MTA1MDA1NSIsInRva2VuIjoiMk52UzB6aWNYdnhJb3pVODdDbmVFQWZLeFhCSEltbkcrcWczcVBSVEFKTjJONlVQcXZvbDQzakhrR01IUEFEZiIsInVpbiI6Ijk3MzcwMiJ9&data=gr7BMtLgNqPpYNpN7ChH4JwREChPjZHlxLGlGm81aCsONvAFCIM3K60QG2l1WZtJQEZghRjFYRlCDHPSUPzkDQ&svctype=4&tempid=h5_group_info" target="_blank"><img src="https://static.itdos.com/openclaw/preview/QQ交流群-51050055-12B7F5.svg" /></a>
 </p>
 
 ---
@@ -39,39 +39,42 @@
 
 | 功能 | 说明 |
 |---|---|
-| 🚀 一键部署 | 全自动下载安装 Node.js 22 便携版 + OpenClaw CLI + MinGit，**全程国内加速镜像**，无需手动配置任何环境变量，3 分钟完成全套部署 |
-| 💬 AI 对话 | 内置高颜值聊天界面，与 AI 实时对话，支持流式输出（SSE），对话数据**完全本地存储**，绝不上传第三方 |
-| 🤖 多模型接入 | 内置主流模型一键模板，**DeepSeek-V3、通义千问(Qwen)、MiniMax、Ollama 本地模型**、GPT-4o、Claude 等一键切换，填入 API Key 即用 |
-| ▶️ 服务管理 | 可视化启动/停止/重启 OpenClaw 小龙虾网关，实时进程日志 · 就绪状态检测 · CPU/内存/网络全维度监控 |
-| ⚙️ AI 模型配置 | 可视化编辑 openclaw.json，支持表单模式 + JSON 源码双模式 + 模型模板快选，改完即生效 |
-| 🌍 浏览器自动化 | 为 AI 赋予「眼睛和手」，配置 Chromium/Chrome 路径，支持 headless/headed 模式，让 AI 能操控浏览器 |
-| 🔗 远程连接 | 接入 [Microi 吾码低代码平台](https://microi.net)，实现云端统一管理多节点，企业级多机部署方案 |
-| ⏰ 定时任务 | 内置可视化定时任务系统，支持 **AI 写文、浏览器自动化、HTTP 请求、消息推送**多步骤组合，像搞积木一样搭建自动化流程 |
+| 🚀 一键部署 | 全自动下载安装 Node.js 22 便携版 + OpenClaw CLI + MinGit，**全程国内加速镜像**，3 分钟完成全套部署 |
+| 💬 AI 对话 | 内置高颜值聊天界面，支持流式输出（SSE），对话数据**完全本地存储** |
+| 🤖 多模型接入 | 内置 **DeepSeek-V3、通义千问、MiniMax、Ollama 本地模型**、GPT-4o、Claude 等一键模板 |
+| ▶️ 服务管理 | 可视化启停 OpenClaw 网关，实时日志 · 就绪检测 · CPU/内存/网络全维度监控 |
+| ⚙️ AI 模型配置 | 表单模式 + JSON 源码双模式 + 模型模板快选，改完即生效 |
+| 🧩 插件管理 | 可视化插件市场，**一键安装**微信机器人、语音通话、Teams、Matrix 等插件，支持 npm + CDN 双源 |
+| 📢 消息平台 | 飞书机器人集成，支持 **WebSocket 长连接** / 轮询两种模式，自动接收消息并交由 AI 回复 |
+| ⏰ 定时任务 | 多步骤自动化：**AI 写文 → 浏览器发文 → 消息推送**，像搭积木一样组合，内置 6 套模板 |
+| 🧠 技能管理 | 管理 AI 内置技能（命令执行、浏览器、上下文压缩）及可安装技能（联网搜索、记忆、SEO），支持手动安装自定义技能包 |
+| 🌍 浏览器自动化 | 为 AI 赋予「眼睛和手」，headless/headed 模式，CSDN 发文、签到等任务 |
+| 🔗 远程连接 | 接入 [Microi 吾码低代码平台](https://microi.net)，实现云端统一管理多节点 |
 
-### 🧩 插件管理（核心亮点）
+### 🧩 插件管理
 
-通过可视化插件市场，**一键安装**即可为 AI 赋予各种平台的交互能力：
+一键安装，为 AI 赋予各种平台的交互能力：
 
-- 🤖 **微信 AI 机器人** — 自动监控私信/群消息、智能回复、群管理，解放双手（`@icesword760/openclaw-wechat`）
-- 📢 **全平台内容分发** — 文章/消息一键同步推送到微信、Teams、Matrix、Nostr 等多个渠道
-- 📞 **AI 语音通话** — 接入实时语音对话，打电话也能 AI 接待（`@openclaw/voice-call`）
-- 👥 **Microsoft Teams / Matrix / Nostr** — 多平台社交通道无缝集成
+- 🤖 **微信 AI 机器人** — 自动监控私信/群消息、智能回复、群管理（`@icesword760/openclaw-wechat`）
+- 📞 **AI 语音通话** — 接入实时语音对话（`@openclaw/voice-call`）
+- 👥 **Teams / Matrix / Nostr** — 多平台社交通道无缝集成
+- 📢 **全平台分发** — 文章/消息一键同步推送到多个渠道
 
-### ⏰ 定时任务（新）
+### ⏰ 定时任务
 
-内置可视化定时任务系统，像搞积木一样组合多步骤自动化流程：
+像搭积木一样组合多步骤自动化流程：
 
-| 步骤类型 | 功能 | 典型场景 |
-|---|---|---|
-| 🤖 AI 生成内容 | 调用 AI 大模型生成文字 | 每日自动写技术博客 |
-| 🌐 浏览器自动化 | 通过 Gateway 操控浏览器 | CSDN 发文、互评互赞 |
-| 📡 HTTP 请求 | 发送任意 HTTP 请求 | 定时签到、健康检查 |
-| 📢 消息推送 | 推送到飞书/企微/钉钉/QQ | 任务结果通知 |
-| ⏳ 延时等待 | 步骤间插入等待时间 | 防风控随机间隔 |
+| 步骤类型 | 典型场景 |
+|---|---|
+| 🤖 AI 生成内容 | 每日自动写技术博客 |
+| 🌐 浏览器自动化 | CSDN 发文、互评互赞 |
+| 📡 HTTP 请求 | 定时签到、健康检查 |
+| 📢 消息推送 | 飞书/企微/钉钉/QQ 通知 |
+| ⏳ 延时等待 | 防风控随机间隔 |
 
-**内置 6 个任务模板**：“AI 写文章 + 推送”、“每日摘要报告”、“定时健康检查”、“CSDN 发文”、“CSDN 互评互赞”、“自定义空白任务”——点几下就能开始自动化。
+**内置 6 个模板**：AI 写文章 + 推送、每日摘要报告、定时健康检查、CSDN 发文、CSDN 互评互赞、自定义空白任务。
 
-> 💡 **完全独立运行**：无需任何云端服务，本工具开箱即用；也可搭配 **Microi 吾码低代码平台** 实现企业级多节点集中管控。
+> 💡 **完全独立运行**：无需任何云端服务，开箱即用；也可搭配 **Microi 吾码低代码平台** 实现企业级多节点集中管控。
 
 ---
 
@@ -83,10 +86,11 @@
 <img src="https://static.itdos.com/openclaw/preview/1.macos.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/2.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/服务管理.png" style="margin: 5px;" />
-<img src="https://static.itdos.com/openclaw/preview/4.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/AI模型配置.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/消息平台.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/定时任务.png" style="margin: 5px;" />
-<img src="https://static.itdos.com/openclaw/preview/5.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/插件管理.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/技能管理.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/7.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/8.png" style="margin: 5px;" /> 
 
@@ -97,44 +101,47 @@
 ```
 microi.openclaw/
 ├── electron/                  # Electron 主进程
-│   └── main.js                # 桌面应用入口（端口重试逻辑）
-├── index.html                 # 页面入口
-├── package.json               # 项目配置 + electron-builder 打包
-├── vite.config.js             # Vite 构建配置
-│
+│   └── main.js                # 桌面应用入口
 ├── src/                       # 前端 (Vue 3 + Element Plus)
-│   ├── main.js                # 入口
+│   ├── main.js
 │   ├── App.vue                # 根组件 (暗色主题)
-│   ├── router/index.js        # 路由
+│   ├── router/index.js
 │   └── views/
-│       ├── Layout.vue         # 侧边栏布局 (含 IP+端口显示)
-│       ├── Chat.vue           # 💬 AI 对话 (聊天框)
-│       ├── Home.vue           # 主页 (状态+快捷操作)
+│       ├── Layout.vue         # 侧边栏布局
+│       ├── Chat.vue           # 💬 AI 对话
+│       ├── Home.vue           # 主页
 │       ├── Environment.vue    # 环境管理
-│       ├── Service.vue        # 服务管理 (资源监控始终显示)
-│       ├── Config.vue         # AI 模型配置 (模型模板 + 浏览器自动化)
-│       ├── Plugins.vue        # 🧩 插件管理 (npm/CDN 双源)│   │   ├── Tasks.vue          # ⏰ 定时任务 (多步骤自动化)│       ├── Logs.vue           # 实时日志
+│       ├── Service.vue        # 服务管理 (资源监控)
+│       ├── Config.vue         # AI 模型配置
+│       ├── Plugins.vue        # 🧩 插件管理
+│       ├── Tasks.vue          # ⏰ 定时任务
+│       ├── Skills.vue         # 🧠 技能管理
+│       ├── Channels.vue       # 📢 消息平台
+│       ├── Logs.vue           # 实时日志
 │       └── Remote.vue         # 远程连接
 │
 ├── server/                    # 后端 (Express + WebSocket)
-│   ├── index.js               # 服务入口 (端口 5567+)
-│   ├── utils.js               # 工具函数 (Node.js/npm 路径探测)
-│   ├── app-config.js          # 应用持久化配置（重装不丢失）
-│   ├── scheduler/             # ⏰ 定时任务调度引擎
-│   │   ├── engine.js          # Cron 调度 + 任务执行 + 变量传递
-│   │   └── executors.js       # 步骤执行器 (AI/浏览器/HTTP/推送/延时)
+│   ├── index.js               # 服务入口
+│   ├── utils.js               # 工具函数
+│   ├── app-config.js          # 应用持久化配置
+│   ├── scheduler/             # ⏰ 定时任务引擎
+│   │   ├── engine.js          # Cron 调度 + 变量传递
+│   │   └── executors.js       # 步骤执行器
+│   ├── services/              # 📢 外部服务集成
+│   │   ├── feishu-poll.js     # 飞书轮询服务
+│   │   └── feishu-ws.js       # 飞书 WebSocket 长连接
 │   └── routes/
-│       ├── chat.js            # 💬 AI 对话代理 (转发至 Gateway)
-│       ├── env.js             # 环境检测与自动安装
+│       ├── chat.js            # AI 对话代理
+│       ├── env.js             # 环境检测与安装
 │       ├── service.js         # Gateway 启停
-│       ├── config.js          # 配置读写 (openclaw.json + 浏览器配置)
-│       ├── plugins.js         # 🧩 插件管理 (npm/CDN 双源安装)
-│       ├── tasks.js           # ⏰ 定时任务 CRUD + 控制
+│       ├── config.js          # 配置读写
+│       ├── plugins.js         # 插件管理
+│       ├── tasks.js           # 定时任务 CRUD
+│       ├── skills.js          # 技能管理
+│       ├── channels.js        # 消息平台 (飞书)
 │       ├── logs.js            # 日志读取
-│       ├── status.js          # 系统状态 + 网络信息
-│       ├── machine.js         # 机器信息
-│       ├── remote.js          # 远程连接
-│       └── action.js          # 快捷操作
+│       ├── status.js          # 系统状态
+│       └── remote.js          # 远程连接
 │
 ├── dist/                      # 前端构建产物
 └── release/                   # 安装包输出目录
@@ -200,25 +207,14 @@ npm run dev
 
 ## ⚙️ 独立运行 vs 接入 Microi 平台
 
-### 独立运行（零依赖，开箱即用）
+本工具**开箱即用**，完全独立运行，不依赖任何云端服务。
 
-**吾码小龙虾**本身就是完整的 AI 管理平台，不依赖任何云端服务，独立运行提供：
-
-- 💬 **AI 对话**：内置聊天框，国内模型直连，对话数据完全本地
-- 🤖 **模型配置**：可视化切换 DeepSeek / Qwen / MiniMax / Ollama / GPT / Claude
-- ▶️ **Gateway 管理**：启动/停止/重启/实时日志/就绪检测
-- 📦 **环境自检**：Node.js 22 + npm + OpenClaw CLI + Git 一键部署
-- 🌐 **网络信息**：显示内外网 IP 和端口，支持路由器端口映射后局域网/广域网访问
-
-### 接入 Microi 吾码低代码平台
-
-作为 Microi 平台的**本地节点**，实现多节点集中管控：
+也可作为 [Microi 吾码低代码平台](https://microi.net) 的**本地节点**，实现多节点集中管控：
 
 ```
                     ┌─────────────────────────┐
                     │    Microi 吾码低代码平台   │
                     │    (云端 / 内网服务器)      │
-                    │                           │
                     │    统一管理多个节点         │
                     └─────┬───────────┬─────────┘
                           │           │
@@ -231,8 +227,6 @@ npm run dev
               │ OpenClaw GW   │ │ OpenClaw GW   │
               └───────────────┘ └───────────────┘
 ```
-
-在 **远程连接** 页面填入 Microi 平台地址和密钥，即可将本地节点接入平台统一管理。
 
 ---
 
@@ -307,65 +301,6 @@ npm run build:mac
 # 构建 Linux 安装包
 npm run build:linux
 ```
-
----
-
-## 🧩 插件管理
-
-OpenClaw 支持通过插件扩展 AI 能力（微信、语音通话、Teams 等）。本工具提供可视化的插件管理界面。
-
-### 安装方式
-
-| 方式 | 说明 |
-|---|---|
-| **推荐插件** | 在插件管理页面，点击推荐列表中的「安装」按钮 |
-| **手动安装** | 输入 npm 包名，点击「安装」（如 `@icesword760/openclaw-wechat`） |
-
-### 下载源切换
-
-支持 **npm 官方源** 和 **CDN 加速源** 两种下载方式：
-
-| 下载源 | 说明 |
-|---|---|
-| npm 官方源 | 默认方式，通过 `openclaw plugins install` 在线安装 |
-| CDN 加速源 | 从自定义 CDN 下载 tgz 包后本地安装，**国内网络推荐** |
-
-CDN 默认地址为 `https://static.itdos.com/openclaw`，可在插件管理页面修改。
-
-#### CDN 目录结构
-
-如果你需要自建 CDN 源，请按以下结构放置文件：
-
-```
-https://your-cdn.com/openclaw/
-├── openclaw/latest.tgz                                ← OpenClaw CLI 主程序
-└── plugins/
-    ├── @icesword760/openclaw-wechat/latest.tgz
-    ├── @openclaw/voice-call/latest.tgz
-    ├── @openclaw/msteams/latest.tgz
-    └── ...
-```
-
-### 推荐插件
-
-| 插件 | 说明 |
-|---|---|
-| 💬 `@icesword760/openclaw-wechat` | 微信消息监控、自动回复、群管理 |
-| 📞 `@openclaw/voice-call` | AI 语音通话能力 |
-| 👥 `@openclaw/msteams` | Microsoft Teams 频道集成 |
-| 🔗 `@openclaw/matrix` | Matrix 通道集成 |
-| 📡 `@openclaw/nostr` | Nostr 去中心化通道 |
-
----
-
-## 🌍 浏览器自动化
-
-在 **AI 模型配置** 页面可以配置浏览器自动化参数，为 AI 赋予浏览器操作能力：
-
-| 配置项 | 说明 |
-|---|---|
-| Chromium 路径 | 指定 Chromium / Chrome 可执行文件路径 |
-| Headless 模式 | 开启后浏览器在后台运行，不显示窗口 |
 
 ---
 

@@ -7,6 +7,15 @@
       </div>
     </div>
 
+    <!-- 未上线提示 -->
+    <div class="not-live-banner">
+      <span class="not-live-icon">🚧</span>
+      <div>
+        <div class="not-live-title">此功能未上线</div>
+        <div class="not-live-desc">额度购买、API Key 管理等功能正在开发中，敬请期待</div>
+      </div>
+    </div>
+
     <!-- 当前额度 -->
     <div class="quota-section">
       <div class="quota-card" v-if="user">
@@ -216,4 +225,9 @@ onActivated(() => loadUserInfo())
 
 .guide-list { padding-left: 20px; font-size: 13px; color: #8b8fa3; line-height: 2.2; }
 .guide-list strong { color: #f97316; }
+
+.not-live-banner { display: flex; align-items: center; gap: 14px; padding: 16px 20px; margin-bottom: 20px; background: rgba(234,179,8,0.08); border: 1px solid rgba(234,179,8,0.25); border-radius: 12px; }
+.not-live-icon { font-size: 32px; flex-shrink: 0; }
+.not-live-title { font-size: 16px; font-weight: 700; color: #eab308; }
+.not-live-desc { font-size: 13px; color: #a3a3a3; margin-top: 2px; }
 </style>

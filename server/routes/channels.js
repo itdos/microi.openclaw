@@ -123,7 +123,130 @@ router.post('/test', async (req, res) => {
   if (missing.length) {
     return res.json({ success: false, message: `缺少必填字段: ${missing.map(f => f.label).join(', ')}` })
   }
+
+  // 飞书：尝试获取 tenant_access_token 验证凭证
+  if (channelId === 'feishu') {
+    try {
+      const feishuPoll = require('../services/feishu-poll')
+      await feishuPoll.getTenantToken()
+      return res.json({ success: true, message: '✅ 飞书凭证验证通过，已成功获取 tenant_access_token' })
+    } catch (e) {
+      return res.json({ success: false, message: `飞书凭证验证失败: ${e.message}` })
+    }
+  }
+
   res.json({ success: true, message: '配置校验通过，必填字段已填写' })
+})
+
+// ─── 飞书轮询 API ───
+const feishuPoll = require('../services/feishu-poll')
+
+// GET /api/channels/feishu-poll - 获取飞书轮询状态
+router.get('/feishu-poll', (req, res) => {
+  res.json({ success: true, ...feishuPoll.getStatus() })
+})
+
+// POST /api/channels/feishu-poll - 设置飞书轮询配置
+router.post('/feishu-poll', (req, res) => {
+  try {
+    const { enabled, interval, includeGroup } = req.body
+    const appCfg = readAppConfig()
+    appCfg.feishuPoll = appCfg.feishuPoll || {}
+    if (typeof enabled === 'boolean') appCfg.feishuPoll.enabled = enabled
+    if (typeof interval === 'number' && interval >= 10) appCfg.feishuPoll.interval = interval
+    if (typeof includeGroup === 'boolean') appCfg.feishuPoll.includeGroup = includeGroup
+    saveAppConfig(appCfg)
+
+    // 根据配置启停轮询
+    if (appCfg.feishuPoll.enabled) {
+      const feishuCfg = (appCfg.channels || {}).feishu || {}
+      if (feishuCfg.appId && feishuCfg.appSecret) {
+        feishuPoll.startPolling((appCfg.feishuPoll.interval || 30) * 1000)
+        return res.json({ success: true, message: '飞书轮询已启动' })
+      } else {
+        return res.json({ success: false, message: '请先配置飞书 App ID 和 App Secret' })
+      }
+    } else {
+      feishuPoll.stopPolling()
+      return res.json({ success: true, message: '飞书轮询已停止' })
+    }
+  } catch (e) {
+    res.json({ success: false, message: e.message })
+  }
+})
+
+// POST /api/channels/feishu-poll/test - 飞书轮询测试（立即执行一次）
+router.post('/feishu-poll/test', async (req, res) => {
+  try {
+    await feishuPoll.doPoll()
+    res.json({ success: true, message: '轮询测试完成，请查看实时日志' })
+  } catch (e) {
+    res.json({ success: false, message: e.message })
+  }
+})
+
+// POST /api/channels/feishu-poll/send-test - 飞书发送测试消息
+router.post('/feishu-poll/send-test', async (req, res) => {
+  try {
+    const token = await feishuPoll.getTenantToken()
+
+    // 获取会话列表，找到第一个 p2p 会话
+    const chatListRes = await feishuPoll.feishuRequest('GET', '/im/v1/chats?page_size=20', null, token)
+    const chats = (chatListRes?.data?.items || [])
+    // 优先找 p2p 单聊，没有则找群聊
+    const targetChat = chats.find(c => c.chat_type === 'p2p') || chats.find(c => c.chat_type === 'group')
+
+    if (!targetChat) {
+      return res.json({ success: false, message: '未找到可用的会话。\n\n请先打开飞书，搜索该机器人的名称，给它发送一条任意消息以建立会话，然后再点击此按钮重试。\n\n提示：在飞书「工作台」→「搜索」中输入机器人名称即可找到。' })
+    }
+
+    const chatLabel = targetChat.chat_type === 'p2p' ? '单聊' : '群聊'
+    const testMsg = `🤖 OpenClaw 飞书机器人测试消息\n\n✅ 飞书 App 凭证验证通过\n✅ 消息发送功能正常\n📍 会话类型: ${chatLabel}\n⏰ ${new Date().toLocaleString('zh-CN')}`
+    await feishuPoll.sendMessage(targetChat.chat_id, testMsg)
+
+    res.json({ success: true, message: `测试消息已发送到${chatLabel}「${targetChat.name || targetChat.chat_id}」，请在飞书中查看` })
+  } catch (e) {
+    res.json({ success: false, message: '发送失败: ' + e.message })
+  }
+})
+
+// ─── 飞书长连接 (WebSocket) API ───
+const feishuWs = require('../services/feishu-ws')
+
+// GET /api/channels/feishu-ws - 获取长连接状态
+router.get('/feishu-ws', (req, res) => {
+  res.json({ success: true, ...feishuWs.getStatus() })
+})
+
+// POST /api/channels/feishu-ws - 启停长连接
+router.post('/feishu-ws', async (req, res) => {
+  try {
+    const { enabled, includeGroup } = req.body
+    const appCfg = readAppConfig()
+    appCfg.feishuWs = appCfg.feishuWs || {}
+    if (typeof enabled === 'boolean') appCfg.feishuWs.enabled = enabled
+    if (typeof includeGroup === 'boolean') appCfg.feishuWs.includeGroup = includeGroup
+    saveAppConfig(appCfg)
+
+    if (appCfg.feishuWs.enabled) {
+      const feishuCfg = (appCfg.channels || {}).feishu || {}
+      if (!feishuCfg.appId || !feishuCfg.appSecret) {
+        return res.json({ success: false, message: '请先配置飞书 App ID 和 App Secret' })
+      }
+      // 启动长连接前先停止轮询（两者互斥）
+      feishuPoll.stopPolling()
+      const pollCfg = readAppConfig()
+      if (pollCfg.feishuPoll) { pollCfg.feishuPoll.enabled = false; saveAppConfig(pollCfg) }
+
+      await feishuWs.start()
+      return res.json({ success: true, message: '飞书长连接已启动' })
+    } else {
+      feishuWs.stop()
+      return res.json({ success: true, message: '飞书长连接已停止' })
+    }
+  } catch (e) {
+    res.json({ success: false, message: e.message })
+  }
 })
 
 module.exports = router

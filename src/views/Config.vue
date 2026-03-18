@@ -51,16 +51,8 @@
 
       <div class="config-section">
         <h3 class="sec-title">🌍 浏览器自动化</h3>
-        <p class="sec-desc">启用后 AI 可控制浏览器执行网页操作（如自动登录、发布文章等），基于 CDP 协议</p>
-        <div class="cfg-row"><span class="cfg-label">启用浏览器</span><el-switch v-model="visual.browserEnabled" /></div>
-        <div class="cfg-row" v-if="visual.browserEnabled"><span class="cfg-label">浏览器路径</span><el-input v-model="visual.browserPath" class="cfg-input" placeholder="留空自动检测 Chrome/Edge"><template #append><el-button @click="detectBrowser" :loading="detectingBrowser">🔍 检测</el-button></template></el-input></div>
-        <div class="cfg-row browser-detect-hint" v-if="visual.browserEnabled && browserDetectResult">
-          <span :class="browserDetectResult.ok ? 'detect-ok' : 'detect-fail'">{{ browserDetectResult.ok ? '✅' : '❌' }} {{ browserDetectResult.msg }}</span>
-        </div>
-        <div class="cfg-row" v-if="visual.browserEnabled"><span class="cfg-label">无头模式</span><el-switch v-model="visual.browserHeadless" /><span class="cfg-hint-inline">关闭后可看到浏览器操作过程</span></div>
-        <div class="cfg-row browser-tip" v-if="visual.browserEnabled && !visual.browserPath && !browserDetectResult">
-          <span class="cfg-hint-inline">💡 未配置浏览器路径？前往「环境管理」一键安装便携版 Chromium</span>
-        </div>
+        <p class="sec-desc">AI 可控制浏览器执行网页操作（如自动登录、发布文章等），基于 CDP 协议。需先在「环境管理」安装便携版 Chromium</p>
+        <div class="cfg-row"><span class="cfg-label">无头模式</span><el-switch v-model="visual.browserHeadless" /><span class="cfg-hint-inline">关闭后可看到浏览器操作过程，需要登录网站时建议关闭</span></div>
       </div>
     </div>
 
@@ -219,8 +211,7 @@ async function saveConfig() {
           gateway: { port: visual.gatewayPort },
           logLevel: visual.logLevel,
           browser: {
-            enabled: visual.browserEnabled,
-            executablePath: visual.browserPath || undefined,
+            enabled: true,
             headless: visual.browserHeadless
           }
         }

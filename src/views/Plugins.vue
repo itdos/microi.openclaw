@@ -8,8 +8,88 @@
       <el-button class="btn-ghost" @click="loadAll">🔄 刷新</el-button>
     </div>
 
+    <!-- ========== 已安装插件 ========== -->
+    <div class="section">
+      <h3 class="section-title">📦 已安装插件</h3>
+      <div v-if="loadingInstalled" class="loading-text">加载中...</div>
+      <div v-else-if="!installedPlugins.length" class="empty-text">暂无已安装的插件</div>
+      <div v-else class="plugin-grid">
+        <div v-for="p in installedPlugins" :key="p.name" class="plugin-card installed">
+          <div class="plugin-icon">✅</div>
+          <div class="plugin-info">
+            <div class="plugin-name">{{ p.name }}</div>
+            <div class="plugin-version" v-if="p.version">v{{ p.version }}</div>
+            <div class="plugin-desc" v-if="p.description">{{ p.description }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 推荐插件 -->
+    <div class="section">
+      <h3 class="section-title">⭐ 推荐插件</h3>
+      <div class="plugin-grid">
+        <div v-for="p in recommendedPlugins" :key="p.name" class="plugin-card">
+          <div class="plugin-icon">{{ p.icon }}</div>
+          <div class="plugin-info">
+            <div class="plugin-name">{{ p.displayName }}</div>
+            <div class="plugin-pkg">{{ p.name }}</div>
+            <div class="plugin-desc">{{ p.desc }}</div>
+          </div>
+          <el-button
+            size="small"
+            :class="isInstalled(p.name) ? 'btn-installed' : 'btn-install'"
+            :loading="installing === p.name"
+            :disabled="isInstalled(p.name)"
+            @click="installPlugin(p.name)"
+          >
+            {{ isInstalled(p.name) ? '已安装' : '安装' }}
+          </el-button>
+          <el-button
+            v-if="p.name === '@icesword760/openclaw-wechat'"
+            size="small"
+            class="btn-ghost"
+            @click="scrollToWxWizard"
+          >⚙️ 配置</el-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 下载源设置 -->
+    <div class="section">
+      <h3 class="section-title">⚡ 下载源</h3>
+      <div class="source-row">
+        <el-radio-group v-model="downloadSource" @change="switchSource" class="source-radio">
+          <el-radio value="npm">npm 官方源</el-radio>
+          <el-radio value="cdn">CDN 加速源</el-radio>
+        </el-radio-group>
+        <div v-if="downloadSource === 'cdn'" class="cdn-url-row">
+          <el-input v-model="cdnBaseUrl" class="cdn-input" placeholder="CDN 地址" @blur="switchSource(downloadSource)" />
+        </div>
+        <span class="source-hint" v-if="downloadSource === 'cdn'">插件将从 CDN 下载 tgz 包安装，适合国内网络</span>
+        <span class="source-hint" v-else>使用 openclaw CLI 原生 npm 安装</span>
+      </div>
+    </div>
+
+    <!-- 手动安装 -->
+    <div class="section">
+      <h3 class="section-title">🔧 手动安装</h3>
+      <div class="manual-install">
+        <el-input v-model="manualPkg" class="manual-input" placeholder="输入包名，如 @icesword760/openclaw-wechat" />
+        <el-button class="btn-glow" :loading="!!manualPkg.trim() && installing === manualPkg" @click="installPlugin(manualPkg)" :disabled="!manualPkg.trim()">📥 安装</el-button>
+      </div>
+    </div>
+
+    <!-- 安装日志 -->
+    <div class="section" v-if="installLog.length">
+      <h3 class="section-title">📋 安装日志</h3>
+      <div class="install-log">
+        <div v-for="(line, i) in installLog" :key="i" :class="'log-line ' + line.type">{{ line.text }}</div>
+      </div>
+    </div>
+
     <!-- ========== 微信 AI 机器人一键配置 ========== -->
-    <div class="section wechat-section">
+    <div id="wechat-wizard" class="section wechat-section">
       <div class="section-header" @click="wxExpanded = !wxExpanded">
         <h3 class="section-title" style="margin-bottom:0;cursor:pointer">
           💬 微信 AI 机器人 — 一键配置
@@ -47,19 +127,16 @@
             <div class="step-title">安装并启动 Redis</div>
             <div class="step-desc">WeChatPadPro 需要 Redis 做会话缓存。可一键安装便携版或连接远程 Redis</div>
             <div class="step-actions" v-if="wx.installed">
-              <!-- 远程 Redis（host 不是本地地址） -->
               <template v-if="isRemoteRedis">
                 <span class="tag-ok" v-if="wx.redis.running">✅ 远程 Redis 已连接</span>
                 <span class="tag-warn" v-else>⚠️ 远程 Redis 未连接</span>
                 <span class="step-detail">{{ wx.redis.host }}:{{ wx.redis.port }}</span>
                 <el-button size="small" class="btn-ghost" @click="wxRedisEditing = !wxRedisEditing" style="margin-left:8px">✏️ 编辑连接</el-button>
               </template>
-              <!-- 本地模式：未安装本地 Redis -->
               <template v-else-if="!wx.redis.installed">
                 <el-button class="btn-glow" size="small" :loading="wxBusy === 'redis-dl'" @click="wxRedisDownload">📥 一键安装 Redis</el-button>
                 <el-button size="small" class="btn-ghost" @click="wxRedisEditing = !wxRedisEditing" style="margin-left:8px">🔗 连接远程 Redis</el-button>
               </template>
-              <!-- 本地已安装 -->
               <template v-else>
                 <el-button v-if="!wx.redis.running" class="btn-glow" size="small" :loading="wxBusy === 'redis-start'" @click="wxRedisStart">🚀 启动 Redis</el-button>
                 <template v-else>
@@ -68,7 +145,6 @@
                   <el-button size="small" class="btn-ghost" :loading="wxBusy === 'redis-stop'" @click="wxRedisStop" style="margin-left:8px">⏹ 停止</el-button>
                 </template>
               </template>
-              <!-- Redis 连接编辑表单 -->
               <div v-if="wxRedisEditing" class="env-form" style="margin-top:10px;width:100%">
                 <div class="env-row">
                   <label>Redis 主机</label>
@@ -199,80 +275,6 @@
         </div>
       </div>
     </div>
-
-    <!-- ========== 已安装插件 ========== -->
-    <div class="section">
-      <h3 class="section-title">📦 已安装插件</h3>
-      <div v-if="loadingInstalled" class="loading-text">加载中...</div>
-      <div v-else-if="!installedPlugins.length" class="empty-text">暂无已安装的插件</div>
-      <div v-else class="plugin-grid">
-        <div v-for="p in installedPlugins" :key="p.name" class="plugin-card installed">
-          <div class="plugin-icon">✅</div>
-          <div class="plugin-info">
-            <div class="plugin-name">{{ p.name }}</div>
-            <div class="plugin-version" v-if="p.version">v{{ p.version }}</div>
-            <div class="plugin-desc" v-if="p.description">{{ p.description }}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 推荐插件 -->
-    <div class="section">
-      <h3 class="section-title">⭐ 推荐插件</h3>
-      <div class="plugin-grid">
-        <div v-for="p in recommendedPlugins" :key="p.name" class="plugin-card">
-          <div class="plugin-icon">{{ p.icon }}</div>
-          <div class="plugin-info">
-            <div class="plugin-name">{{ p.displayName }}</div>
-            <div class="plugin-pkg">{{ p.name }}</div>
-            <div class="plugin-desc">{{ p.desc }}</div>
-          </div>
-          <el-button
-            size="small"
-            :class="isInstalled(p.name) ? 'btn-installed' : 'btn-install'"
-            :loading="installing === p.name"
-            :disabled="isInstalled(p.name)"
-            @click="installPlugin(p.name)"
-          >
-            {{ isInstalled(p.name) ? '已安装' : '安装' }}
-          </el-button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 下载源设置 -->
-    <div class="section">
-      <h3 class="section-title">⚡ 下载源</h3>
-      <div class="source-row">
-        <el-radio-group v-model="downloadSource" @change="switchSource" class="source-radio">
-          <el-radio value="npm">npm 官方源</el-radio>
-          <el-radio value="cdn">CDN 加速源</el-radio>
-        </el-radio-group>
-        <div v-if="downloadSource === 'cdn'" class="cdn-url-row">
-          <el-input v-model="cdnBaseUrl" class="cdn-input" placeholder="CDN 地址" @blur="switchSource(downloadSource)" />
-        </div>
-        <span class="source-hint" v-if="downloadSource === 'cdn'">插件将从 CDN 下载 tgz 包安装，适合国内网络</span>
-        <span class="source-hint" v-else>使用 openclaw CLI 原生 npm 安装</span>
-      </div>
-    </div>
-
-    <!-- 手动安装 -->
-    <div class="section">
-      <h3 class="section-title">🔧 手动安装</h3>
-      <div class="manual-install">
-        <el-input v-model="manualPkg" class="manual-input" placeholder="输入包名，如 @icesword760/openclaw-wechat" />
-        <el-button class="btn-glow" :loading="!!manualPkg.trim() && installing === manualPkg" @click="installPlugin(manualPkg)" :disabled="!manualPkg.trim()">📥 安装</el-button>
-      </div>
-    </div>
-
-    <!-- 安装日志 -->
-    <div class="section" v-if="installLog.length">
-      <h3 class="section-title">📋 安装日志</h3>
-      <div class="install-log">
-        <div v-for="(line, i) in installLog" :key="i" :class="'log-line ' + line.type">{{ line.text }}</div>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -379,7 +381,14 @@ async function installPlugin(name) {
 }
 
 // ============ WeChatPadPro 一键配置 ============
-const wxExpanded = ref(true)
+const wxExpanded = ref(false)
+
+function scrollToWxWizard() {
+  wxExpanded.value = true
+  setTimeout(() => {
+    document.getElementById('wechat-wizard')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, 100)
+}
 const wxBusy = ref('')
 const wxConfigApplied = ref(false)
 

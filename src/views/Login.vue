@@ -15,6 +15,11 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
 
+      <!-- 未上线提示 -->
+      <div class="not-live-bar">
+        <span>🚧 此功能未上线，登录、注册功能正在开发中，敬请期待</span>
+      </div>
+
       <!-- 左侧品牌 -->
       <div class="brand-section">
         <div class="brand-content">
@@ -259,6 +264,8 @@ onUnmounted(() => { if (animFrame) cancelAnimationFrame(animFrame); if (smsTimer
 .login-container { position: relative; z-index: 1; display: flex; width: 880px; max-width: 95vw; min-height: 520px; background: rgba(15,17,23,0.85); border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; backdrop-filter: blur(20px); overflow: hidden; }
 .close-btn { position: absolute; top: 16px; right: 16px; z-index: 10; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); color: #8b8fa3; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
 .close-btn:hover { background: rgba(255,255,255,0.12); color: #f0f0f5; border-color: rgba(255,255,255,0.2); transform: scale(1.1); }
+
+.not-live-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 10; text-align: center; padding: 8px 16px; background: rgba(234,179,8,0.12); border-bottom: 1px solid rgba(234,179,8,0.25); border-radius: 20px 20px 0 0; font-size: 13px; color: #eab308; font-weight: 600; }
 
 .brand-section { flex: 0 0 340px; padding: 48px 36px; display: flex; align-items: center; background: linear-gradient(135deg, rgba(239,68,68,0.06), rgba(249,115,22,0.04)); border-right: 1px solid rgba(255,255,255,0.04); }
 .brand-logo { font-size: 56px; margin-bottom: 12px; }

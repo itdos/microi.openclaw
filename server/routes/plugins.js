@@ -72,6 +72,7 @@ async function runOpenClawCmd(args, timeout = 30000) {
 
 /** 推荐插件列表（OpenClaw 官方 + 社区常用） */
 const RECOMMENDED_PLUGINS = [
+  // ─── 消息渠道插件 ───
   {
     name: '@icesword760/openclaw-wechat',
     displayName: '微信集成',
@@ -80,10 +81,31 @@ const RECOMMENDED_PLUGINS = [
     category: 'channel'
   },
   {
-    name: '@openclaw/voice-call',
-    displayName: '语音通话',
-    icon: '📞',
-    desc: 'AI 语音通话能力',
+    name: '@openclaw/feishu',
+    displayName: '飞书',
+    icon: '🐦',
+    desc: '飞书/Lark 消息通道，支持单聊、群聊 AI 对话',
+    category: 'channel'
+  },
+  {
+    name: '@larksuite/openclaw-lark',
+    displayName: 'Lark（飞书国际版）',
+    icon: '🕊️',
+    desc: 'Lark/飞书官方出品，支持 Lark 全功能消息集成',
+    category: 'channel'
+  },
+  {
+    name: '@wecom/wecom-openclaw-plugin',
+    displayName: '企业微信',
+    icon: '🏢',
+    desc: '企业微信官方出品，应用消息、群机器人 AI 对话',
+    category: 'channel'
+  },
+  {
+    name: '@openclaw/discord',
+    displayName: 'Discord',
+    icon: '🎮',
+    desc: 'Discord 服务器/频道 AI 机器人',
     category: 'channel'
   },
   {
@@ -97,15 +119,51 @@ const RECOMMENDED_PLUGINS = [
     name: '@openclaw/matrix',
     displayName: 'Matrix',
     icon: '🔗',
-    desc: 'Matrix 通道集成',
+    desc: 'Matrix 去中心化通信协议集成',
     category: 'channel'
   },
   {
     name: '@openclaw/nostr',
     displayName: 'Nostr',
     icon: '📡',
-    desc: 'Nostr 去中心化通道',
+    desc: 'Nostr 去中心化加密 DM 通道',
     category: 'channel'
+  },
+  {
+    name: '@openclaw/bluebubbles',
+    displayName: 'iMessage',
+    icon: '🍎',
+    desc: 'BlueBubbles iMessage 桥接（需 macOS）',
+    category: 'channel'
+  },
+  {
+    name: '@openclaw/voice-call',
+    displayName: '语音通话',
+    icon: '📞',
+    desc: 'AI 语音通话能力，实时语音交互',
+    category: 'channel'
+  },
+  // ─── 工具/技能插件 ───
+  {
+    name: '@ollama/openclaw-web-search',
+    displayName: '网页搜索',
+    icon: '🔍',
+    desc: 'AI 在对话中搜索互联网获取实时信息（Ollama 出品）',
+    category: 'skill'
+  },
+  {
+    name: '@memwyre/openclaw-plugin',
+    displayName: '持久记忆',
+    icon: '🧠',
+    desc: 'AI 长期记忆存储，跨会话记住用户偏好和上下文',
+    category: 'skill'
+  },
+  {
+    name: '@agentseo/openclaw-plugin',
+    displayName: 'SEO 工具',
+    icon: '📈',
+    desc: 'AI SEO 分析与优化工具集',
+    category: 'skill'
   }
 ]
 
@@ -259,7 +317,15 @@ router.post('/install', async (req, res) => {
 
     let output
     if (source === 'cdn') {
-      output = await installFromCdn(name)
+      try {
+        output = await installFromCdn(name)
+      } catch (cdnErr) {
+        // CDN 404 / 下载失败 → 自动回退到 npm 安装
+        const is404 = cdnErr.message && (cdnErr.message.includes('404') || cdnErr.message.includes('403') || cdnErr.message.includes('Not Found'))
+        if (global.broadcastOutput) global.broadcastOutput(`[插件] CDN 下载失败${is404 ? '（资源不存在）' : ''}，自动切换到 npm 安装...`)
+        cleanStaleStages()
+        output = await runOpenClawCmd(['plugins', 'install', name], 120000)
+      }
     } else {
       output = await runOpenClawCmd(['plugins', 'install', name], 120000)
     }

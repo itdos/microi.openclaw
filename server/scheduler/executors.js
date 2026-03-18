@@ -65,7 +65,7 @@ async function aiGenerate(config) {
 
   const headers = { 'Content-Type': 'application/json' }
   if (useGateway) {
-    headers['Authorization'] = `Bearer ${clawConfig.gateway?.token || ''}`
+    headers['Authorization'] = `Bearer ${clawConfig.gateway?.auth?.token || ''}`
   } else if (mc.provider === 'anthropic') {
     headers['x-api-key'] = mc.apiKey
     headers['anthropic-version'] = '2023-06-01'
@@ -98,6 +98,18 @@ async function aiGenerate(config) {
 // ─── 浏览器自动化 ───
 async function browserAction(config) {
   const clawConfig = readOpenClawConfig()
+  if (!clawConfig) throw new Error('未找到 OpenClaw 配置文件')
+
+  // 检查 Gateway 是否运行（浏览器操作必须通过 Gateway）
+  const gwInfo = global.getOpenClawProcess?.()
+  if (!gwInfo?.running) throw new Error('Gateway 未运行，浏览器自动化需要先启动 Gateway 服务')
+
+  // 检查浏览器配置（建议有头模式以保持登录态）
+  const browserCfg = clawConfig.browser || {}
+  if (browserCfg.headless) {
+    if (global.broadcastLog) global.broadcastLog('[定时任务] ⚠️ 浏览器使用无头模式，可能无法保持登录态。建议在配置中将 headless 设为 false')
+  }
+
   const gatewayPort = clawConfig?.gateway?.port || 18789
   const instruction = config.instruction || ''
   if (!instruction) throw new Error('缺少浏览器操作指令')
@@ -116,7 +128,7 @@ async function browserAction(config) {
       path: '/v1/chat/completions', method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${clawConfig?.gateway?.token || ''}`,
+        'Authorization': `Bearer ${clawConfig?.gateway?.auth?.token || ''}`,
         'Content-Length': Buffer.byteLength(body)
       },
       timeout: 300000
@@ -172,16 +184,41 @@ async function httpRequest(config) {
 async function channelNotify(config) {
   const message = config.message || ''
   if (!message) throw new Error('缺少推送消息内容')
-  // 目前简单记录日志（消息平台对接需要 webhook）
-  // 后续可对接各平台 webhook
-  const appCfg = readAppConfig()
   const platform = config.platform || 'feishu'
-  const channelCfg = (appCfg.channels || {})[platform] || {}
 
   if (global.broadcastLog) {
     global.broadcastLog(`[定时任务] 消息推送 → ${platform}: ${message.slice(0, 100)}`)
   }
-  return { platform, sent: true, preview: message.slice(0, 200) }
+
+  // 飞书：真实发送消息
+  if (platform === 'feishu') {
+    try {
+      const feishuPoll = require('../services/feishu-poll')
+      const token = await feishuPoll.getTenantToken()
+      // 获取会话列表，向第一个单聊发送（或可在 config 中指定 chatId）
+      const chatId = config.chatId
+      if (chatId) {
+        await feishuPoll.sendMessage(chatId, message)
+        return { platform, sent: true, chatId, preview: message.slice(0, 200) }
+      }
+      // 未指定 chatId，尝试获取机器人的第一个单聊会话
+      const { feishuRequest } = feishuPoll
+      const chatRes = await feishuRequest('GET', '/im/v1/chats?page_size=5', null, token)
+      const chats = (chatRes?.data?.items || []).filter(c => c.chat_type === 'p2p')
+      if (chats.length > 0) {
+        await feishuPoll.sendMessage(chats[0].chat_id, message)
+        return { platform, sent: true, chatId: chats[0].chat_id, preview: message.slice(0, 200) }
+      }
+      if (global.broadcastLog) global.broadcastLog(`[定时任务] 飞书：未找到可用的单聊会话，消息仅记录日志`)
+      return { platform, sent: false, reason: '未找到飞书单聊会话', preview: message.slice(0, 200) }
+    } catch (e) {
+      if (global.broadcastLog) global.broadcastLog(`[定时任务] 飞书发送失败: ${e.message}，消息仅记录日志`)
+      return { platform, sent: false, error: e.message, preview: message.slice(0, 200) }
+    }
+  }
+
+  // 其他平台暂时只记录日志
+  return { platform, sent: false, reason: '该平台暂未对接真实消息发送', preview: message.slice(0, 200) }
 }
 
 // ─── 延时 ───
