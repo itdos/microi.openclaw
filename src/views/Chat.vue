@@ -708,6 +708,129 @@ async function regenerateResponse() {
   await sendMessage()
 }
 
+// ─── 视频生成 ───
+async function loadVideoProviders() {
+  try {
+    const res = await fetch('/api/video/providers')
+    const data = await res.json()
+    if (data.success) {
+      videoProviders.value = data.providers
+      if (data.providers.length) {
+        videoProvider.value = data.providers[0].id
+        videoModel.value = data.providers[0].defaultModel
+      }
+    }
+  } catch { /* ignore */ }
+}
+
+function onVideoProviderChange() {
+  const prov = videoProviders.value.find(p => p.id === videoProvider.value)
+  if (prov) videoModel.value = prov.defaultModel
+}
+
+function openVideoGen() {
+  if (!videoProviders.value.length) loadVideoProviders()
+  showVideoGen.value = true
+}
+
+async function generateVideo() {
+  if (!videoPrompt.value.trim() || videoGenerating.value) return
+
+  const prov = videoProviders.value.find(p => p.id === videoProvider.value)
+  if (prov && !prov.configured) {
+    return ElMessage.warning(`请先在「配置编辑」中设置 ${prov.name} 的 API Key`)
+  }
+
+  videoGenerating.value = true
+  videoStatusText.value = '正在提交视频生成任务...'
+
+  try {
+    await ensureSession()
+    const prompt = videoPrompt.value.trim()
+    messages.value.push({ role: 'user', content: `🎬 **视频生成请求**\n\n${prompt}\n\n> 模型: ${videoModel.value}`, time: nowTime() })
+    scrollToBottom()
+
+    const res = await fetch('/api/video/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt,
+        provider: videoProvider.value,
+        model: videoModel.value
+      })
+    })
+    const data = await res.json()
+
+    if (!data.success) {
+      throw new Error(data.message || '提交失败')
+    }
+
+    videoStatusText.value = '视频生成中，请耐心等待（通常需要 1~5 分钟）...'
+    showVideoGen.value = false
+    messages.value.push({ role: 'assistant', content: '🎬 视频生成任务已提交，正在处理中...', time: nowTime() })
+    scrollToBottom()
+
+    // 开始轮询
+    pollVideoStatus(data.taskId, videoProvider.value, messages.value.length - 1)
+  } catch (e) {
+    messages.value.push({ role: 'assistant', content: `❌ 视频生成失败：${e.message}`, time: nowTime() })
+    scrollToBottom()
+  } finally {
+    videoGenerating.value = false
+    videoStatusText.value = ''
+    videoPrompt.value = ''
+    debounceSave()
+  }
+}
+
+function pollVideoStatus(taskId, provider, msgIndex) {
+  let elapsed = 0
+  const maxWait = 600000 // 10分钟超时
+  const interval = 5000  // 每5秒轮询
+
+  videoPollingTimer = setInterval(async () => {
+    elapsed += interval
+    if (elapsed > maxWait) {
+      clearInterval(videoPollingTimer)
+      videoPollingTimer = null
+      if (messages.value[msgIndex]) {
+        messages.value[msgIndex].content = '⏰ 视频生成超时，请稍后在 MiniMax 平台查看结果'
+      }
+      debounceSave()
+      return
+    }
+
+    try {
+      const res = await fetch(`/api/video/status/${encodeURIComponent(taskId)}?provider=${encodeURIComponent(provider)}`)
+      const data = await res.json()
+
+      if (data.status === 'Success' && data.videoUrl) {
+        clearInterval(videoPollingTimer)
+        videoPollingTimer = null
+        if (messages.value[msgIndex]) {
+          messages.value[msgIndex].content = `🎬 **视频生成完成！**\n\n${data.videoUrl}`
+        }
+        scrollToBottom()
+        debounceSave()
+      } else if (data.status === 'Fail') {
+        clearInterval(videoPollingTimer)
+        videoPollingTimer = null
+        if (messages.value[msgIndex]) {
+          messages.value[msgIndex].content = `❌ 视频生成失败：${data.error || '未知错误'}`
+        }
+        debounceSave()
+      } else {
+        // 仍在处理中，更新状态
+        if (messages.value[msgIndex]) {
+          const dots = '.'.repeat((elapsed / interval) % 4 + 1)
+          messages.value[msgIndex].content = `🎬 视频生成中${dots}（已等待 ${Math.round(elapsed / 1000)} 秒）`
+        }
+        scrollToBottom()
+      }
+    } catch { /* retry next interval */ }
+  }, interval)
+}
+
 onActivated(async () => {
   checkGateway()
   pollTimer = setInterval(checkGateway, 8000)
@@ -725,6 +848,7 @@ onDeactivated(() => {
 onUnmounted(() => {
   saveCurrentSession()
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+  if (videoPollingTimer) { clearInterval(videoPollingTimer); videoPollingTimer = null }
 })
 </script>
 
@@ -872,4 +996,32 @@ onUnmounted(() => {
 :deep(.code-lang) { position: absolute; top: 4px; left: 12px; font-size: 10px; color: #6b7280; font-family: inherit; text-transform: uppercase; letter-spacing: 0.5px; }
 :deep(.code-copy-btn) { position: absolute; top: 4px; right: 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; color: #8b8fa3; cursor: pointer; font-size: 12px; padding: 2px 6px; transition: all 0.2s; line-height: 1; }
 :deep(.code-copy-btn:hover) { background: rgba(255,255,255,0.12); color: #f0f0f5; }
+
+/* ─── 视频播放器（聊天内联） ─── */
+:deep(.video-player-wrapper) { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+:deep(.video-player) { max-width: 100%; max-height: 360px; border-radius: 10px; background: #000; }
+:deep(.video-download-link) { font-size: 12px; color: #8b8fa3; text-decoration: none; transition: color 0.2s; }
+:deep(.video-download-link:hover) { color: #f97316; }
+
+/* ─── 视频生成对话框 ─── */
+.video-gen-form .settings-section { margin-bottom: 18px; }
+.video-char-count { text-align: right; font-size: 11px; color: #4b5563; margin-top: 4px; }
+.video-select-row { display: flex; gap: 8px; }
+.video-select { flex: 1; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #e0e0ea; font-size: 13px; padding: 8px 10px; outline: none; appearance: auto; }
+.video-select:focus { border-color: rgba(249,115,22,0.4); }
+.video-select option { background: #1a1a2e; color: #e0e0ea; }
+
+.video-progress { margin-top: 12px; }
+.video-progress-bar { height: 4px; background: rgba(255,255,255,0.06); border-radius: 2px; overflow: hidden; }
+.video-progress-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #ef4444, #f97316, #f59e0b); animation: video-loading 2s ease-in-out infinite; transform-origin: left; }
+@keyframes video-loading { 0% { transform: scaleX(0); } 50% { transform: scaleX(0.7); } 100% { transform: scaleX(0); } }
+.video-progress-text { font-size: 12px; color: #8b8fa3; margin-top: 6px; text-align: center; }
+
+.video-gen-footer { display: flex; justify-content: flex-end; gap: 10px; }
+.video-gen-cancel { padding: 8px 18px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: transparent; color: #8b8fa3; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+.video-gen-cancel:hover { border-color: rgba(255,255,255,0.2); color: #e0e0ea; }
+.video-gen-cancel:disabled { opacity: 0.5; cursor: not-allowed; }
+.video-gen-submit { padding: 8px 22px; border-radius: 8px; border: none; background: linear-gradient(135deg, #ef4444, #f97316); color: #fff; cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.2s; box-shadow: 0 2px 12px rgba(239,68,68,0.3); }
+.video-gen-submit:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(239,68,68,0.4); }
+.video-gen-submit:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 </style>
