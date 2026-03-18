@@ -74,14 +74,20 @@
           </div>
         </div>
         <div class="header-actions">
+          <el-tooltip content="角色预设" placement="bottom">
+            <div class="header-btn" @click="showPresets = true">📝</div>
+          </el-tooltip>
+          <el-tooltip content="对话设置" placement="bottom">
+            <div class="header-btn" @click="showSettings = true">🎛️</div>
+          </el-tooltip>
+          <el-tooltip content="导出对话" placement="bottom">
+            <div class="header-btn" @click="exportChat">📥</div>
+          </el-tooltip>
           <el-tooltip content="新建对话" placement="bottom">
             <div class="header-btn" @click="createSession">✨</div>
           </el-tooltip>
           <el-tooltip content="清空当前对话" placement="bottom">
             <div class="header-btn" @click="clearChat">🗑️</div>
-          </el-tooltip>
-          <el-tooltip content="模型设置" placement="bottom">
-            <div class="header-btn" @click="$router.push('/config')">⚙️</div>
           </el-tooltip>
         </div>
       </div>
@@ -145,6 +151,44 @@
         </div>
       </div>
     </div>
+
+    <!-- 对话设置抽屉 -->
+    <el-drawer v-model="showSettings" title="对话设置" direction="rtl" size="360px" :append-to-body="true" class="settings-drawer">
+      <div class="settings-section">
+        <div class="settings-label">🔧 系统提示词 (System Prompt)</div>
+        <div class="settings-hint">设定 AI 的角色和行为方式，对当前会话生效</div>
+        <textarea
+          v-model="systemPrompt"
+          class="settings-textarea"
+          placeholder="例如：你是一位资深的 Python 专家，请用简洁专业的方式回答问题..."
+          rows="6"
+          @blur="saveCurrentSession"
+        ></textarea>
+      </div>
+      <div class="settings-section">
+        <div class="settings-label">🌡️ Temperature <span class="settings-val">{{ chatTemperature.toFixed(1) }}</span></div>
+        <div class="settings-hint">值越高回答越有创意，越低越精确稳定</div>
+        <el-slider v-model="chatTemperature" :min="0" :max="2" :step="0.1" :show-tooltip="false" />
+      </div>
+      <div class="settings-section">
+        <div class="settings-label">📏 Max Tokens <span class="settings-val">{{ chatMaxTokens || '默认' }}</span></div>
+        <div class="settings-hint">AI 单次回复的最大长度，0 为使用模型默认值</div>
+        <el-slider v-model="chatMaxTokens" :min="0" :max="16384" :step="256" :show-tooltip="false" />
+      </div>
+    </el-drawer>
+
+    <!-- 角色预设对话框 -->
+    <el-dialog v-model="showPresets" title="📝 角色预设" width="520px" :append-to-body="true" class="presets-dialog">
+      <div class="preset-grid">
+        <div v-for="p in presetList" :key="p.name" class="preset-card" @click="applyPreset(p)">
+          <div class="preset-icon">{{ p.icon }}</div>
+          <div class="preset-info">
+            <div class="preset-name">{{ p.name }}</div>
+            <div class="preset-desc">{{ p.desc }}</div>
+          </div>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -173,6 +217,24 @@ const sidebarCollapsed = ref(false)
 const editingSessionId = ref('')
 const editingTitle = ref('')
 
+// ─── 对话设置 ───
+const showSettings = ref(false)
+const showPresets = ref(false)
+const systemPrompt = ref('')
+const chatTemperature = ref(0.7)
+const chatMaxTokens = ref(0)
+
+const presetList = [
+  { icon: '💻', name: '编程专家', desc: '资深全栈开发工程师，提供代码和架构建议', prompt: '你是一位资深全栈开发工程师，精通 JavaScript/TypeScript、Python、Java、Go 等主流语言及其生态。请提供高质量、可维护、安全的代码方案，必要时给出架构建议和最佳实践。回答简洁专业。' },
+  { icon: '🌐', name: '英语翻译', desc: '专业中英互译，保持原文风格和语气', prompt: '你是一位专业的中英文翻译官。用户输入中文时翻译为地道的英文，输入英文时翻译为通顺的中文。保持原文的语气和风格，专业术语准确。如果原文有错误请在翻译后简要指出。' },
+  { icon: '✍️', name: '写作助手', desc: '帮你润色、改写、创作各类文案', prompt: '你是一位优秀的写作助手，擅长各类文案的润色、改写和创作。包括但不限于：文章、邮件、产品文案、社交媒体内容等。请根据用户需求提供高质量的文案，注意措辞准确、逻辑清晰、语言流畅。' },
+  { icon: '📊', name: '数据分析师', desc: '帮你分析数据、制作图表、写 SQL', prompt: '你是一位资深数据分析师，精通 SQL、Python (pandas/numpy)、数据可视化 (ECharts/matplotlib) 和统计分析方法。请帮助用户进行数据分析、编写查询、解读数据并给出可执行的业务建议。' },
+  { icon: '🎓', name: '学习导师', desc: '用通俗易懂的方式讲解复杂概念', prompt: '你是一位耐心的学习导师，擅长用简单易懂的方式讲解复杂概念。请使用类比、示例和分步骤讲解来帮助用户理解。根据用户的理解程度调整讲解深度，必要时提供练习题巩固学习。' },
+  { icon: '📋', name: '产品经理', desc: '帮你写需求文档、分析用户需求', prompt: '你是一位经验丰富的产品经理，精通需求分析、产品设计、用户体验和项目管理。请帮助用户梳理需求、编写 PRD、分析竞品、制定路线图。回答时注重逻辑性和可执行性。' },
+  { icon: '🤖', name: 'AI 问答', desc: '通用 AI 助手，知识面广，有问必答', prompt: '你是一个知识渊博、乐于助人的 AI 助手。请准确、全面地回答用户的问题。如果不确定答案，请诚实说明，不要编造。回答应该简洁但完整。' },
+  { icon: '🔍', name: 'Code Review', desc: '审查代码质量、安全性和性能', prompt: '你是一位严格的 Code Reviewer，具备丰富的软件工程经验。请从以下维度审查用户提交的代码：1) 正确性和逻辑 2) 安全性（OWASP Top 10） 3) 性能 4) 可读性和可维护性 5) 最佳实践。对每个问题给出具体改进建议和示例代码。' },
+]
+
 const quickPrompts = [
   '帮我查看 D 盘还剩多少空间',
   '列出当前用户桌面上的文件',
@@ -200,6 +262,7 @@ async function createSession() {
     if (data.success) {
       await loadSessionList()
       await switchSession(data.session.id)
+      systemPrompt.value = ''
     }
   } catch (e) { ElMessage.error('创建会话失败: ' + e.message) }
 }
@@ -214,6 +277,7 @@ async function switchSession(id) {
       currentSessionId.value = data.session.id
       currentSession.value = data.session
       messages.value = data.session.messages || []
+      systemPrompt.value = data.session.systemPrompt || ''
       scrollToBottom()
     }
   } catch { /* ignore */ }
@@ -231,7 +295,7 @@ async function saveCurrentSession() {
     await fetch('/api/chat-history/sessions/' + currentSessionId.value, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, messages: messages.value, model: modelName.value })
+      body: JSON.stringify({ title, messages: messages.value, model: modelName.value, systemPrompt: systemPrompt.value })
     })
     currentSession.value.title = title
     // 更新列表中的摘要
@@ -325,6 +389,31 @@ function formatDate(iso) {
   return `${d.getMonth() + 1}/${d.getDate()} ${time}`
 }
 
+// ─── 预设 & 导出 ───
+function applyPreset(preset) {
+  systemPrompt.value = preset.prompt
+  showPresets.value = false
+  ElMessage.success(`已应用「${preset.name}」预设`)
+  debounceSave()
+}
+
+async function exportChat() {
+  if (!currentSessionId.value) return ElMessage.warning('请先选择或创建一个会话')
+  if (!messages.value.length) return ElMessage.warning('当前对话为空')
+  try {
+    const res = await fetch('/api/chat-history/sessions/' + currentSessionId.value + '/export')
+    if (!res.ok) throw new Error('导出失败')
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = (currentSession.value?.title || 'chat') + '.md'
+    a.click()
+    URL.revokeObjectURL(url)
+    ElMessage.success('对话已导出为 Markdown')
+  } catch (e) { ElMessage.error('导出失败: ' + e.message) }
+}
+
 // ─── 原有逻辑 ───
 function renderMarkdown(text) {
   if (!text) return ''
@@ -410,7 +499,10 @@ async function sendMessage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         message: text,
-        history: messages.value.slice(-20).map(m => ({ role: m.role, content: m.content }))
+        history: messages.value.slice(-20).map(m => ({ role: m.role, content: m.content })),
+        systemPrompt: systemPrompt.value || undefined,
+        temperature: chatTemperature.value !== 0.7 ? chatTemperature.value : undefined,
+        maxTokens: chatMaxTokens.value || undefined
       })
     })
 
@@ -598,4 +690,22 @@ onUnmounted(() => {
 .send-btn.active { background: linear-gradient(135deg, #ef4444, #f97316); color: #fff; box-shadow: 0 2px 12px rgba(239,68,68,0.3); }
 .send-btn:disabled { cursor: not-allowed; }
 .input-hint { display: flex; justify-content: center; gap: 4px; margin-top: 6px; font-size: 10px; color: #3b3f4e; }
+
+/* ─── 对话设置抽屉 ─── */
+.settings-section { margin-bottom: 24px; }
+.settings-label { font-size: 14px; font-weight: 600; color: #e0e0ea; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+.settings-val { font-size: 12px; font-weight: 400; color: #f97316; margin-left: auto; }
+.settings-hint { font-size: 11px; color: #6b7280; margin-bottom: 10px; }
+.settings-textarea { width: 100%; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; color: #e0e0ea; font-size: 13px; line-height: 1.6; padding: 10px 12px; resize: vertical; font-family: inherit; outline: none; box-sizing: border-box; }
+.settings-textarea:focus { border-color: rgba(249,115,22,0.4); }
+.settings-textarea::placeholder { color: #4b5563; }
+
+/* ─── 角色预设 ─── */
+.preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.preset-card { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.06); background: rgba(255,255,255,0.02); cursor: pointer; transition: all 0.2s; }
+.preset-card:hover { border-color: rgba(249,115,22,0.3); background: rgba(249,115,22,0.04); transform: translateY(-1px); }
+.preset-icon { font-size: 24px; flex-shrink: 0; }
+.preset-info { min-width: 0; }
+.preset-name { font-size: 13px; font-weight: 600; color: #e0e0ea; margin-bottom: 3px; }
+.preset-desc { font-size: 11px; color: #6b7280; line-height: 1.4; }
 </style>

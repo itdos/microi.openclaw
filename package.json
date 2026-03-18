@@ -1,6 +1,6 @@
 {
   "name": "microi-openclaw",
-  "version": "1.1.7",
+  "version": "1.2.4",
   "description": "Microi.OpenClaw - Local management tool for OpenClaw",
   "author": "microi-net",
   "private": true,
@@ -13,7 +13,7 @@
     "dev:electron": "concurrently \"vite\" \"wait-on http://localhost:5566 && electron .\"",
     "build:web": "vite build",
     "prebuild:win": "node scripts/bump-version.js",
-    "build:win": "npm run build:web && electron-builder --win",
+    "build:win": "npm run build:web && node scripts/electron-build.js win",
     "build:mac": "npm run build:web && electron-builder --mac",
     "build:linux": "npm run build:web && electron-builder --linux",
     "start": "node server/index.js --production"
@@ -52,10 +52,7 @@
     "directories": {
       "output": "release"
     },
-    "asar": true,
-    "asarUnpack": [
-      "node_modules/fsevents/**"
-    ],
+    "asar": false,
     "files": [
       "electron/**/*",
       "server/**/*",
@@ -78,7 +75,8 @@
           ]
         }
       ],
-      "icon": "electron/icon.png",
+      "icon": "electron/icon.ico",
+      "signAndEditExecutable": false,
       "artifactName": "${productName}-${version}-Setup.${ext}"
     },
     "nsis": {

@@ -3,9 +3,7 @@ directories:
   buildResources: build
 appId: net.microi.openclaw
 productName: Microi.OpenClaw
-asar: true
-asarUnpack:
-  - node_modules/fsevents/**
+asar: false
 files:
   - filter:
       - electron/**/*
@@ -21,7 +19,8 @@ win:
     - target: nsis
       arch:
         - x64
-  icon: electron/icon.png
+  icon: electron/icon.ico
+  signAndEditExecutable: false
   artifactName: ${productName}-${version}-Setup.${ext}
 nsis:
   oneClick: false

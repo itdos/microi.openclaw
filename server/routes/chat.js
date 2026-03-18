@@ -84,8 +84,11 @@ function resolveBaseUrl(cfg) {
 }
 
 /** 通过 OpenClaw Gateway 发送（支持工具调用 / Agent） */
-function chatViaGateway(gatewayPort, messages, model, gatewayToken, res) {
-  const body = JSON.stringify({ model: model || 'deepseek/deepseek-chat', messages, stream: true })
+function chatViaGateway(gatewayPort, messages, model, gatewayToken, res, options = {}) {
+  const reqBody = { model: model || 'deepseek/deepseek-chat', messages, stream: true }
+  if (options.temperature !== undefined) reqBody.temperature = options.temperature
+  if (options.maxTokens) reqBody.max_tokens = options.maxTokens
+  const body = JSON.stringify(reqBody)
 
   const proxyReq = http.request({
     hostname: '127.0.0.1',
@@ -136,10 +139,13 @@ function chatViaGateway(gatewayPort, messages, model, gatewayToken, res) {
 }
 
 /** 直连 LLM API（Gateway 未运行时回退） */
-function chatDirectLLM(cfg, messages, res) {
+function chatDirectLLM(cfg, messages, res, options = {}) {
   const baseUrl = resolveBaseUrl(cfg)
   const url = `${baseUrl}/v1/chat/completions`
-  const body = JSON.stringify({ model: cfg.model || 'deepseek-chat', messages, stream: true })
+  const reqBody = { model: cfg.model || 'deepseek-chat', messages, stream: true }
+  if (options.temperature !== undefined) reqBody.temperature = options.temperature
+  if (options.maxTokens) reqBody.max_tokens = options.maxTokens
+  const body = JSON.stringify(reqBody)
 
   const headers = {
     'Content-Type': 'application/json',
@@ -204,7 +210,7 @@ function chatDirectLLM(cfg, messages, res) {
 
 // POST /api/chat - 对话请求（SSE 流式）
 router.post('/', async (req, res) => {
-  const { message, history } = req.body
+  const { message, history, systemPrompt, temperature, maxTokens } = req.body
   if (!message) return res.status(400).json({ message: '消息不能为空' })
 
   const config = readConfig()
@@ -214,6 +220,10 @@ router.post('/', async (req, res) => {
   }
 
   const messages = []
+  // 系统提示词
+  if (systemPrompt) {
+    messages.push({ role: 'system', content: systemPrompt })
+  }
   if (history && Array.isArray(history)) {
     for (const h of history.slice(-18)) {
       if (h.role === 'user' || h.role === 'assistant') {
@@ -230,10 +240,10 @@ router.post('/', async (req, res) => {
       // Gateway 运行中 → Agent 模式（支持工具调用：执行命令、读写文件等）
       const gatewayPort = getGatewayPort(config)
       const gatewayToken = config?.gateway?.auth?.token || ''
-      chatViaGateway(gatewayPort, messages, cfg.fullModel || cfg.model, gatewayToken, res)
+      chatViaGateway(gatewayPort, messages, cfg.fullModel || cfg.model, gatewayToken, res, { temperature, maxTokens })
     } else {
       // Gateway 未运行 → 直连 LLM（纯对话，无工具能力）
-      chatDirectLLM(cfg, messages, res)
+      chatDirectLLM(cfg, messages, res, { temperature, maxTokens })
     }
   } catch (e) {
     if (!res.headersSent) {

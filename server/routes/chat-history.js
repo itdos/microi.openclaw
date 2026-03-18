@@ -17,6 +17,11 @@ function ensureDir() {
   if (!fs.existsSync(HISTORY_DIR)) fs.mkdirSync(HISTORY_DIR, { recursive: true })
 }
 
+/** 校验会话 ID 格式（防止路径遍历） */
+function isValidId(id) {
+  return typeof id === 'string' && /^[a-z0-9]+-[a-f0-9]+$/.test(id)
+}
+
 /** 生成会话 ID */
 function genId() {
   return Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex')
@@ -24,6 +29,7 @@ function genId() {
 
 /** 读取单个会话 */
 function readSession(id) {
+  if (!isValidId(id)) return null
   const file = path.join(HISTORY_DIR, `${id}.json`)
   if (!fs.existsSync(file)) return null
   try {
@@ -67,18 +73,40 @@ router.get('/sessions', (req, res) => {
 
 // ─── 获取单个会话详情（含消息）───
 router.get('/sessions/:id', (req, res) => {
+  if (!isValidId(req.params.id)) return res.json({ success: false, message: '无效的会话 ID' })
   const session = readSession(req.params.id)
   if (!session) return res.json({ success: false, message: '会话不存在' })
   res.json({ success: true, session })
 })
 
+// ─── 导出会话为 Markdown ───
+router.get('/sessions/:id/export', (req, res) => {
+  if (!isValidId(req.params.id)) return res.json({ success: false, message: '无效的会话 ID' })
+  const session = readSession(req.params.id)
+  if (!session) return res.json({ success: false, message: '会话不存在' })
+  let md = `# ${session.title || '对话'}\n\n`
+  md += `> 模型: ${session.model || '未知'} | 时间: ${session.createdAt?.slice(0, 16).replace('T', ' ') || ''}\n\n---\n\n`
+  if (session.systemPrompt) {
+    md += `**🔧 系统提示词：**\n\n${session.systemPrompt}\n\n---\n\n`
+  }
+  for (const m of (session.messages || [])) {
+    const role = m.role === 'user' ? '👤 用户' : '🦞 AI'
+    const time = m.time ? ` (${m.time})` : ''
+    md += `### ${role}${time}\n\n${m.content}\n\n`
+  }
+  res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+  res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(session.title || 'chat')}.md"`)
+  res.send(md)
+})
+
 // ─── 创建新会话 ───
 router.post('/sessions', (req, res) => {
-  const { title, model } = req.body || {}
+  const { title, model, systemPrompt } = req.body || {}
   const session = {
     id: genId(),
     title: title || '新对话',
     model: model || '',
+    systemPrompt: systemPrompt || '',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     messages: []
@@ -89,12 +117,14 @@ router.post('/sessions', (req, res) => {
 
 // ─── 更新会话（追加消息 / 修改标题）───
 router.put('/sessions/:id', (req, res) => {
+  if (!isValidId(req.params.id)) return res.json({ success: false, message: '无效的会话 ID' })
   const session = readSession(req.params.id)
   if (!session) return res.json({ success: false, message: '会话不存在' })
 
-  const { title, messages, model } = req.body || {}
+  const { title, messages, model, systemPrompt } = req.body || {}
   if (title !== undefined) session.title = title
   if (model !== undefined) session.model = model
+  if (systemPrompt !== undefined) session.systemPrompt = systemPrompt
   if (messages !== undefined) session.messages = messages
   session.updatedAt = new Date().toISOString()
 
@@ -104,6 +134,7 @@ router.put('/sessions/:id', (req, res) => {
 
 // ─── 删除会话 ───
 router.delete('/sessions/:id', (req, res) => {
+  if (!isValidId(req.params.id)) return res.json({ success: false, message: '无效的会话 ID' })
   const file = path.join(HISTORY_DIR, `${req.params.id}.json`)
   if (fs.existsSync(file)) {
     fs.unlinkSync(file)
