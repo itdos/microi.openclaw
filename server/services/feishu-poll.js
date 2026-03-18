@@ -90,6 +90,31 @@ async function sendMessage(chatId, text) {
   }, token)
 }
 
+/** 通过 open_id 发送飞书消息（用于单聊场景） */
+async function sendMessageByOpenId(openId, text) {
+  const token = await getTenantToken()
+  return feishuRequest('POST', '/im/v1/messages?receive_id_type=open_id', {
+    receive_id: openId,
+    msg_type: 'text',
+    content: JSON.stringify({ text })
+  }, token)
+}
+
+/** 保存最近一个联系人信息（用于发送测试消息） */
+function saveLastContact(chatId, openId, chatType) {
+  try {
+    const cfg = readAppConfig()
+    cfg.feishuLastContact = { chatId, openId, chatType, time: Date.now() }
+    saveAppConfig(cfg)
+  } catch {}
+}
+
+/** 获取保存的最近联系人 */
+function getLastContact() {
+  const cfg = readAppConfig()
+  return cfg.feishuLastContact || null
+}
+
 /** 拉取消息列表（使用 im/v1/messages） */
 async function pullMessages(pageToken) {
   const token = await getTenantToken()
@@ -135,6 +160,11 @@ async function processMessageWithAI(chatId, userMessage, senderName) {
       await sendMessage(chatId, '⚠️ OpenClaw Gateway 未运行，请先启动服务')
       return
     }
+
+    // 立即发送「处理中」提示，让用户知道消息已收到
+    try {
+      await sendMessage(chatId, '🤔 正在思考中，请稍候...')
+    } catch {}
 
     const body = JSON.stringify({
       model,
@@ -226,6 +256,9 @@ async function doPoll() {
 
             if (global.broadcastLog) global.broadcastLog(`[飞书] 收到消息 [${chat.name || chat.chat_id}]: ${text.slice(0, 80)}`)
 
+            // 保存联系人（用于测试消息发送）
+            saveLastContact(chat.chat_id, senderName, chat.chat_type || 'p2p')
+
             // AI 处理并回复
             await processMessageWithAI(chat.chat_id, text, senderName)
           }
@@ -293,6 +326,9 @@ module.exports = {
   getTenantToken,
   getAppToken,
   sendMessage,
+  sendMessageByOpenId,
+  saveLastContact,
+  getLastContact,
   startPolling,
   stopPolling,
   getStatus,

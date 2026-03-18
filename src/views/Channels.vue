@@ -43,7 +43,21 @@
             {{ testResult[id].ok ? '✅' : '❌' }} {{ testResult[id].msg }}
           </div>
           <div v-if="id === 'feishu'" class="feishu-hint">
-            💡 配置好 App ID 和 App Secret 后，请先在飞书中搜索该应用并发一条消息建立会话，然后点「📤 发送测试消息」验证配置
+            <div class="feishu-checklist">
+              <div class="checklist-title">📋 飞书机器人配置清单（按顺序操作）</div>
+              <ol>
+                <li>飞书开放平台 → 创建「企业自建应用」→ 获取 App ID、App Secret 填入上方</li>
+                <li>应用能力 → 添加「<b>机器人</b>」能力</li>
+                <li>权限管理 → 开通以下权限并由管理员审批：
+                  <div class="perm-tags">
+                    <code>im:chat:readonly</code> <code>im:message</code> <code>im:message:send_as_bot</code> <code>im:resource</code>
+                  </div>
+                </li>
+                <li>事件订阅 → 请求方式选「<b>长连接</b>」→ 添加事件 <code>im.message.receive_v1</code>（接收消息）</li>
+                <li>版本管理与发布 → <b>创建版本</b> → <b>申请发布</b>（管理员审批上线）</li>
+                <li>发布后打开飞书搜索机器人名称，发送一条消息，然后点「📤 发送测试消息」验证</li>
+              </ol>
+            </div>
           </div>
 
           <!-- ========== 飞书消息接收模式（内嵌在飞书配置卡片中） ========== -->
@@ -340,10 +354,17 @@ onActivated(async () => {
 :deep(.feishu-mode-radio .el-radio__input.is-checked .el-radio__inner) { background: #ef4444; border-color: #ef4444; }
 :deep(.feishu-mode-radio .el-radio__input.is-checked + .el-radio__label) { color: #f0f0f5; }
 
-.test-result { margin-top: 10px; font-size: 12px; padding: 8px 12px; border-radius: 8px; }
+.test-result { margin-top: 10px; font-size: 12px; padding: 8px 12px; border-radius: 8px; white-space: pre-line; line-height: 1.8; }
 .test-result.ok { color: #22c55e; background: rgba(34,197,94,0.08); }
 .test-result.fail { color: #ef4444; background: rgba(239,68,68,0.08); }
-.feishu-hint { font-size: 12px; color: #6b7280; margin-top: 8px; line-height: 1.6; }
+.feishu-hint { font-size: 12px; color: #6b7280; margin-top: 12px; line-height: 1.6; }
+.feishu-checklist { background: rgba(249,115,22,0.04); border: 1px solid rgba(249,115,22,0.12); border-radius: 8px; padding: 12px 14px; }
+.checklist-title { font-size: 13px; font-weight: 600; color: #d0d4e0; margin-bottom: 8px; }
+.feishu-checklist ol { margin: 0; padding-left: 20px; font-size: 12px; color: #8b8fa3; line-height: 2.2; }
+.feishu-checklist li { margin-bottom: 2px; }
+.feishu-checklist b { color: #f97316; font-weight: 600; }
+.perm-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.perm-tags code { background: rgba(255,255,255,0.06); padding: 1px 6px; border-radius: 4px; font-size: 11px; color: #f97316; }
 
 .tip-section { margin-top: 20px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 18px; }
 .sec-title { font-size: 14px; font-weight: 600; color: #d0d4e0; margin: 0 0 12px 0; }

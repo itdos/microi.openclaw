@@ -124,12 +124,40 @@ router.post('/test', async (req, res) => {
     return res.json({ success: false, message: `缺少必填字段: ${missing.map(f => f.label).join(', ')}` })
   }
 
-  // 飞书：尝试获取 tenant_access_token 验证凭证
+  // 飞书：全面检测凭证 + 权限 + 机器人能力
   if (channelId === 'feishu') {
     try {
       const feishuPoll = require('../services/feishu-poll')
-      await feishuPoll.getTenantToken()
-      return res.json({ success: true, message: '✅ 飞书凭证验证通过，已成功获取 tenant_access_token' })
+      const token = await feishuPoll.getTenantToken()
+      const checks = ['✅ 飞书凭证验证通过（tenant_access_token 获取成功）']
+
+      // 检测机器人能力：尝试获取 bot info
+      try {
+        const botRes = await feishuPoll.feishuRequest('GET', '/bot/v3/info', null, token)
+        const bot = botRes?.bot
+        if (bot) {
+          checks.push(`✅ 机器人「${bot.app_name || '未知'}」能力已启用（open_id: ${bot.open_id || 'N/A'}）`)
+        } else {
+          checks.push('⚠️ 机器人信息返回为空，请确认已启用「机器人」能力')
+        }
+      } catch (e) {
+        checks.push(`❌ 机器人能力检测失败（${e.message}）\n→ 请在飞书开放平台「应用能力」中添加「机器人」能力`)
+      }
+
+      // 检测 im:chat 权限（能否拉取会话列表）
+      try {
+        const chatRes = await feishuPoll.feishuRequest('GET', '/im/v1/chats?page_size=5', null, token)
+        const chatCount = chatRes?.data?.items?.length || 0
+        if (chatCount > 0) {
+          checks.push(`✅ 会话权限正常（发现 ${chatCount} 个群聊）`)
+        } else {
+          checks.push('ℹ️ 群聊列表为空（飞书接口仅返回群聊，不含私聊，这是正常的）\n  · 如果只使用私聊，请先开启下方「长连接」或「轮询」模式，给机器人发条消息即可验证')
+        }
+      } catch (e) {
+        checks.push(`❌ 会话权限检测失败（${e.message}）\n→ 请开通权限「im:chat:readonly」并由管理员审批`)
+      }
+
+      return res.json({ success: true, message: checks.join('\n') })
     } catch (e) {
       return res.json({ success: false, message: `飞书凭证验证失败: ${e.message}` })
     }
@@ -189,22 +217,62 @@ router.post('/feishu-poll/test', async (req, res) => {
 router.post('/feishu-poll/send-test', async (req, res) => {
   try {
     const token = await feishuPoll.getTenantToken()
+    const testMsg = `🤖 OpenClaw 飞书机器人测试消息\n\n✅ 飞书 App 凭证验证通过\n✅ 消息发送功能正常\n⏰ ${new Date().toLocaleString('zh-CN')}`
 
-    // 获取会话列表，找到第一个 p2p 会话
+    // ── 方案1：从群聊列表中寻找（/im/v1/chats 只返回群聊，不含单聊） ──
     const chatListRes = await feishuPoll.feishuRequest('GET', '/im/v1/chats?page_size=20', null, token)
     const chats = (chatListRes?.data?.items || [])
-    // 优先找 p2p 单聊，没有则找群聊
     const targetChat = chats.find(c => c.chat_type === 'p2p') || chats.find(c => c.chat_type === 'group')
 
-    if (!targetChat) {
-      return res.json({ success: false, message: '未找到可用的会话。\n\n请先打开飞书，搜索该机器人的名称，给它发送一条任意消息以建立会话，然后再点击此按钮重试。\n\n提示：在飞书「工作台」→「搜索」中输入机器人名称即可找到。' })
+    if (targetChat) {
+      await feishuPoll.sendMessage(targetChat.chat_id, testMsg + `\n📍 会话类型: ${targetChat.chat_type === 'p2p' ? '单聊' : '群聊'}`)
+      return res.json({ success: true, message: `测试消息已发送到「${targetChat.name || targetChat.chat_id}」，请在飞书中查看` })
     }
 
-    const chatLabel = targetChat.chat_type === 'p2p' ? '单聊' : '群聊'
-    const testMsg = `🤖 OpenClaw 飞书机器人测试消息\n\n✅ 飞书 App 凭证验证通过\n✅ 消息发送功能正常\n📍 会话类型: ${chatLabel}\n⏰ ${new Date().toLocaleString('zh-CN')}`
-    await feishuPoll.sendMessage(targetChat.chat_id, testMsg)
+    // ── 方案2：使用之前收到消息时保存的联系人 ──
+    const lastContact = feishuPoll.getLastContact()
+    if (lastContact?.chatId) {
+      try {
+        await feishuPoll.sendMessage(lastContact.chatId, testMsg + '\n📍 发送方式: 最近联系人')
+        return res.json({ success: true, message: '测试消息已发送给最近联系的用户，请在飞书中查看' })
+      } catch (e) {
+        if (global.broadcastLog) global.broadcastLog(`[飞书] 通过 chatId 发送失败: ${e.message}`)
+      }
+    }
+    if (lastContact?.openId) {
+      try {
+        await feishuPoll.sendMessageByOpenId(lastContact.openId, testMsg + '\n📍 发送方式: 最近联系人(open_id)')
+        return res.json({ success: true, message: '测试消息已发送给最近联系的用户，请在飞书中查看' })
+      } catch (e) {
+        if (global.broadcastLog) global.broadcastLog(`[飞书] 通过 openId 发送失败: ${e.message}`)
+      }
+    }
 
-    res.json({ success: true, message: `测试消息已发送到${chatLabel}「${targetChat.name || targetChat.chat_id}」，请在飞书中查看` })
+    // ── 方案3：尝试通过通讯录 API 找到组织中的用户 ──
+    try {
+      const deptRes = await feishuPoll.feishuRequest('GET', '/contact/v3/users?department_id=0&page_size=1', null, token)
+      const firstUser = deptRes?.data?.items?.[0]
+      if (firstUser?.open_id) {
+        await feishuPoll.sendMessageByOpenId(firstUser.open_id, testMsg + `\n📍 发送给: ${firstUser.name || firstUser.open_id}`)
+        return res.json({ success: true, message: `测试消息已发送给「${firstUser.name || '组织用户'}」，请在飞书中查看` })
+      }
+    } catch (e) {
+      if (global.broadcastLog) global.broadcastLog(`[飞书] 通讯录查找用户失败（可能缺少 contact 权限）: ${e.message}`)
+    }
+
+    // ── 所有方案都失败 ──
+    let msg = '暂时无法自动找到消息接收目标。'
+    msg += '\n\n📌 这是因为飞书 API 的限制——机器人无法主动发现私聊会话，只有收到用户消息后才能回复。'
+    msg += '\n\n建议通过以下方式验证机器人是否正常工作：'
+    msg += '\n\n✅ 方法一（推荐）：'
+    msg += '\n  1. 在下方开启「长连接」或「轮询」模式'
+    msg += '\n  2. 在飞书中给机器人发一条消息'
+    msg += '\n  3. 如果 AI 自动回复了，说明一切正常'
+    msg += '\n  4. 之后再点「📤 发送测试消息」就能成功了'
+    msg += '\n\n✅ 方法二：把机器人拉入一个群聊'
+    msg += '\n  在飞书群设置 → 群机器人 → 添加本应用，然后重试'
+
+    return res.json({ success: false, message: msg })
   } catch (e) {
     res.json({ success: false, message: '发送失败: ' + e.message })
   }

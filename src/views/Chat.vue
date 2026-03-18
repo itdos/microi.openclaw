@@ -396,8 +396,14 @@ async function createSession() {
 }
 
 async function switchSession(id) {
-  // 保存当前会话——后台执行，不阻塞切换
-  saveCurrentSession()
+  if (id === currentSessionId.value) return
+  // 先捕获当前会话的快照，再切换 —— 避免异步保存时引用已被替换的响应式数据
+  const prevId = currentSessionId.value
+  const prevSession = currentSession.value
+  const prevMessages = messages.value
+  if (prevId && prevSession) {
+    saveSessionSnapshot(prevId, prevSession, prevMessages)
+  }
   // 命中缓存时直接渲染，无需等待网络
   if (sessionCache.has(id)) {
     const cached = sessionCache.get(id)
@@ -429,25 +435,37 @@ async function switchSession(id) {
 
 async function saveCurrentSession() {
   if (!currentSessionId.value || !currentSession.value) return
-  // 自动生成标题：取第一条用户消息的前 20 字
-  let title = currentSession.value.title
-  if (title === '新对话' && messages.value.length > 0) {
-    const firstUser = messages.value.find(m => m.role === 'user')
+  saveSessionSnapshot(currentSessionId.value, currentSession.value, messages.value)
+}
+
+/**
+ * 保存会话快照（用当时捕获的值，不读响应式 ref）
+ * 解决快速切换会话时异步保存读到已替换后的数据导致标题覆盖
+ */
+async function saveSessionSnapshot(sessionId, session, msgs) {
+  if (!sessionId || !session) return
+  // 自动生成标题：取第一条用户消息的前 25 字
+  let title = session.title
+  if (title === '新对话' && msgs.length > 0) {
+    const firstUser = msgs.find(m => m.role === 'user')
     if (firstUser) title = firstUser.content.slice(0, 25) + (firstUser.content.length > 25 ? '…' : '')
   }
   try {
-    await fetch('/api/chat-history/sessions/' + currentSessionId.value, {
+    await fetch('/api/chat-history/sessions/' + sessionId, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, messages: messages.value, model: modelName.value, systemPrompt: systemPrompt.value })
+      body: JSON.stringify({ title, messages: msgs, model: modelName.value, systemPrompt: session.systemPrompt || '' })
     })
-    currentSession.value.title = title
-    // 更新列表中的摘要
-    const item = sessionList.value.find(s => s.id === currentSessionId.value)
+    // 只更新对应 id 的列表项（不影响当前已切换到的会话）
+    const item = sessionList.value.find(s => s.id === sessionId)
     if (item) {
       item.title = title
-      item.messageCount = messages.value.length
+      item.messageCount = msgs.length
       item.updatedAt = new Date().toISOString()
+    }
+    // 同步更新缓存中的快照
+    if (sessionCache.has(sessionId)) {
+      sessionCache.set(sessionId, { session: { ...session, title }, messages: msgs })
     }
   } catch { /* ignore */ }
 }
@@ -455,15 +473,15 @@ async function saveCurrentSession() {
 /** 防抖保存：发完消息后延迟 1 秒保存，同时更新缓存 */
 function debounceSave() {
   if (saveTimer) clearTimeout(saveTimer)
+  // 立即捕获快照，避免延迟执行时 ref 已被切换
+  const snapId = currentSessionId.value
+  const snapSession = currentSession.value
+  const snapMsgs = messages.value
   saveTimer = setTimeout(() => {
+    if (!snapId || !snapSession) return
     // 更新缓存中的消息（避免下次切回来使用旧数据）
-    if (currentSessionId.value) {
-      sessionCache.set(currentSessionId.value, {
-        session: currentSession.value,
-        messages: messages.value
-      })
-    }
-    saveCurrentSession()
+    sessionCache.set(snapId, { session: snapSession, messages: snapMsgs })
+    saveSessionSnapshot(snapId, snapSession, snapMsgs)
   }, 1000)
 }
 

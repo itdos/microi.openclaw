@@ -115,6 +115,9 @@ async function handleEvent(data) {
 
       if (global.broadcastLog) global.broadcastLog(`[飞书WS] 消息 [${chatType}]: ${text.slice(0, 80)}`)
 
+      // 保存联系人（用于测试消息发送）
+      feishuPoll.saveLastContact(chatId, senderName, chatType)
+
       // AI 处理并回复 —— 复用 feishu-poll 中的 processMessageWithAI
       await feishuPoll.processMessageWithAI(chatId, text, senderName)
     }
