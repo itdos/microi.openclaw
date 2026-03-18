@@ -17,6 +17,7 @@ const routes = [
       { path: 'service', name: 'service', component: () => import('@/views/Service.vue'), meta: { title: '服务管理' } },
       { path: 'config', name: 'config', component: () => import('@/views/Config.vue'), meta: { title: 'AI 模型配置' } },
       { path: 'channels', name: 'channels', component: () => import('@/views/Channels.vue'), meta: { title: '消息平台' } },
+      { path: 'tasks', name: 'tasks', component: () => import('@/views/Tasks.vue'), meta: { title: '定时任务' } },
       { path: 'plugins', name: 'plugins', component: () => import('@/views/Plugins.vue'), meta: { title: '插件管理' } },
       { path: 'purchase', name: 'purchase', component: () => import('@/views/Purchase.vue'), meta: { title: '额度购买' } },
       { path: 'logs', name: 'logs', component: () => import('@/views/Logs.vue'), meta: { title: '实时日志' } },

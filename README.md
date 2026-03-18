@@ -46,6 +46,7 @@
 | ⚙️ AI 模型配置 | 可视化编辑 openclaw.json，支持表单模式 + JSON 源码双模式 + 模型模板快选，改完即生效 |
 | 🌍 浏览器自动化 | 为 AI 赋予「眼睛和手」，配置 Chromium/Chrome 路径，支持 headless/headed 模式，让 AI 能操控浏览器 |
 | 🔗 远程连接 | 接入 [Microi 吾码低代码平台](https://microi.net)，实现云端统一管理多节点，企业级多机部署方案 |
+| ⏰ 定时任务 | 内置可视化定时任务系统，支持 **AI 写文、浏览器自动化、HTTP 请求、消息推送**多步骤组合，像搞积木一样搭建自动化流程 |
 
 ### 🧩 插件管理（核心亮点）
 
@@ -55,6 +56,20 @@
 - 📢 **全平台内容分发** — 文章/消息一键同步推送到微信、Teams、Matrix、Nostr 等多个渠道
 - 📞 **AI 语音通话** — 接入实时语音对话，打电话也能 AI 接待（`@openclaw/voice-call`）
 - 👥 **Microsoft Teams / Matrix / Nostr** — 多平台社交通道无缝集成
+
+### ⏰ 定时任务（新）
+
+内置可视化定时任务系统，像搞积木一样组合多步骤自动化流程：
+
+| 步骤类型 | 功能 | 典型场景 |
+|---|---|---|
+| 🤖 AI 生成内容 | 调用 AI 大模型生成文字 | 每日自动写技术博客 |
+| 🌐 浏览器自动化 | 通过 Gateway 操控浏览器 | CSDN 发文、互评互赞 |
+| 📡 HTTP 请求 | 发送任意 HTTP 请求 | 定时签到、健康检查 |
+| 📢 消息推送 | 推送到飞书/企微/钉钉/QQ | 任务结果通知 |
+| ⏳ 延时等待 | 步骤间插入等待时间 | 防风控随机间隔 |
+
+**内置 6 个任务模板**：“AI 写文章 + 推送”、“每日摘要报告”、“定时健康检查”、“CSDN 发文”、“CSDN 互评互赞”、“自定义空白任务”——点几下就能开始自动化。
 
 > 💡 **完全独立运行**：无需任何云端服务，本工具开箱即用；也可搭配 **Microi 吾码低代码平台** 实现企业级多节点集中管控。
 
@@ -70,6 +85,7 @@
 <img src="https://static.itdos.com/openclaw/preview/3.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/4.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/消息平台.png" style="margin: 5px;" />
+<img src="https://static.itdos.com/openclaw/preview/定时任务.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/5.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/7.png" style="margin: 5px;" />
 <img src="https://static.itdos.com/openclaw/preview/8.png" style="margin: 5px;" /> 
@@ -97,20 +113,23 @@ microi.openclaw/
 │       ├── Environment.vue    # 环境管理
 │       ├── Service.vue        # 服务管理 (资源监控始终显示)
 │       ├── Config.vue         # AI 模型配置 (模型模板 + 浏览器自动化)
-│       ├── Plugins.vue        # 🧩 插件管理 (npm/CDN 双源)
-│       ├── Logs.vue           # 实时日志
+│       ├── Plugins.vue        # 🧩 插件管理 (npm/CDN 双源)│   │   ├── Tasks.vue          # ⏰ 定时任务 (多步骤自动化)│       ├── Logs.vue           # 实时日志
 │       └── Remote.vue         # 远程连接
 │
 ├── server/                    # 后端 (Express + WebSocket)
 │   ├── index.js               # 服务入口 (端口 5567+)
 │   ├── utils.js               # 工具函数 (Node.js/npm 路径探测)
 │   ├── app-config.js          # 应用持久化配置（重装不丢失）
+│   ├── scheduler/             # ⏰ 定时任务调度引擎
+│   │   ├── engine.js          # Cron 调度 + 任务执行 + 变量传递
+│   │   └── executors.js       # 步骤执行器 (AI/浏览器/HTTP/推送/延时)
 │   └── routes/
 │       ├── chat.js            # 💬 AI 对话代理 (转发至 Gateway)
 │       ├── env.js             # 环境检测与自动安装
 │       ├── service.js         # Gateway 启停
 │       ├── config.js          # 配置读写 (openclaw.json + 浏览器配置)
 │       ├── plugins.js         # 🧩 插件管理 (npm/CDN 双源安装)
+│       ├── tasks.js           # ⏰ 定时任务 CRUD + 控制
 │       ├── logs.js            # 日志读取
 │       ├── status.js          # 系统状态 + 网络信息
 │       ├── machine.js         # 机器信息
@@ -226,7 +245,8 @@ npm run dev
 | UI 组件 | Element Plus | 企业级组件库 |
 | 后端框架 | Express 4 | Node.js Web 框架 |
 | AI 运行时 | OpenClaw | Node.js/TypeScript AI 助手网关 |
-| 实时通信 | ws (WebSocket) | 日志推送 & 进程输出 |
+| 定时调度 | node-cron | 轻量级 Cron 定时任务引擎 |
+| 实时通信 | ws (WebSocket) | 日志推送 & 进程输出 & 任务状态 |
 | 进程管理 | tree-kill | 跨平台进程树终止 |
 | 机器标识 | node-machine-id | 生成机器唯一码 |
 

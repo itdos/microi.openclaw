@@ -5,7 +5,7 @@
       <div class="about-header">
         <div class="app-logo">🦞</div>
         <h1 class="app-name">Microi.OpenClaw</h1>
-        <p class="app-desc">OpenClaw 本地管理工具 —— AI 智能助手网关 · 一键环境搭建 · 多模型接入</p>
+        <p class="app-desc">OpenClaw 本地管理工具 —— AI 智能助手网关 · 一键环境搭建 · 多模型接入 · 定时任务自动化</p>
         <div class="badge-row">
           <span class="badge blue">Windows / macOS / Linux</span>
           <span class="badge green">Vue 3 + Electron 33</span>
@@ -108,7 +108,8 @@ const features = [
   { icon: '▶️', name: '服务管理', desc: '启停 OpenClaw Gateway，实时查看运行日志与资源监控' },
   { icon: '⚙️', name: 'AI 模型配置', desc: '可视化编辑 openclaw.json，模型模板快选 + JSON 源码双模式' },
   { icon: '🌍', name: '浏览器自动化', desc: '配置 Chromium / Chrome，支持 headless/headed 模式' },
-  { icon: '🔗', name: '远程连接', desc: '接入 Microi 吾码低代码平台，云端统一管理多节点' }
+  { icon: '🔗', name: '远程连接', desc: '接入 Microi 吾码低代码平台，云端统一管理多节点' },
+  { icon: '⏰', name: '定时任务', desc: '多步骤自动化流程：AI 写文、浏览器操作、HTTP、消息推送组合编排' }
 ]
 
 const plugins = [
