@@ -66,6 +66,15 @@ const PROVIDER_REGISTRY = {
     defaultModels: [
       { id: 'MiniMax-M2.5', name: 'MiniMax-M2.5', api: 'openai-completions', input: ['text'], contextWindow: 1000000 }
     ]
+  },
+  microi: {
+    baseUrl: 'https://api.microi.net/v1',
+    api: 'openai-completions',
+    envKey: 'MICROI_API_KEY',
+    defaultModels: [
+      { id: 'microi-chat', name: 'Microi Chat', api: 'openai-completions', input: ['text'], contextWindow: 65536 },
+      { id: 'microi-pro', name: 'Microi Pro', api: 'openai-completions', input: ['text', 'image'], contextWindow: 131072 }
+    ]
   }
 }
 
@@ -354,6 +363,15 @@ router.get('/templates', (req, res) => {
         baseUrl: 'http://localhost:11434/v1',
         desc: '本地离线运行，无需 API Key',
         models: ['ollama/llama3.1', 'ollama/qwen2.5', 'ollama/deepseek-r1', 'ollama/gemma2', 'ollama/phi3', 'ollama/mistral']
+      },
+      {
+        name: 'Microi吾码',
+        icon: '🦞',
+        provider: 'microi',
+        model: 'microi/microi-chat',
+        baseUrl: 'https://api.microi.net/v1',
+        desc: '吾码官方模型，登录即送每日免费额度',
+        models: ['microi/microi-chat', 'microi/microi-pro']
       }
     ]
   })

@@ -124,7 +124,7 @@ function createTray() {
   }
 
   tray = new Tray(trayIcon)
-  tray.setToolTip('Microi.OpenClaw 吴码小龙虾')
+  tray.setToolTip('Microi.OpenClaw 吾码小龙虾')
 
   updateTrayMenu()
 

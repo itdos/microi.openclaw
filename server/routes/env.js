@@ -10,8 +10,8 @@ const os = require('os')
 const {
   execAsync, getNodePath, getNpmPath, getGitPath, getPythonPath,
   checkNodeVersion, checkPythonVersion, checkOpenClawInstalled, getVersion, getBundledOpenClawCliPath,
-  downloadFile, extractZip, commandExists,
-  USER_DATA_DIR, BUNDLED_NODE_DIR, BUNDLED_GIT_DIR, BUNDLED_PYTHON_DIR, BUNDLED_OPENCLAW_DIR
+  downloadFile, extractZip, commandExists, getChromiumPath, getBundledChromiumPath,
+  USER_DATA_DIR, BUNDLED_NODE_DIR, BUNDLED_GIT_DIR, BUNDLED_PYTHON_DIR, BUNDLED_OPENCLAW_DIR, BUNDLED_CHROMIUM_DIR
 } = require('../utils')
 const { readAppConfig } = require('../app-config')
 const tar = require('tar')
@@ -35,6 +35,13 @@ const PYTHON_WIN_URL = `https://www.python.org/ftp/python/${PYTHON_VER}/python-$
 const PYTHON_CDN_FILENAME = `python-${PYTHON_VER}-embed-amd64.zip`
 const PYTHON_MAC_URL = `https://www.python.org/ftp/python/${PYTHON_VER}/python-${PYTHON_VER}-macos11.pkg`
 const PYTHON_MAC_CDN_FILENAME = `python-${PYTHON_VER}-macos11.pkg`
+
+// Chromium 便携版（使用 chromium-for-testing，Google 官方适配 CDP 的构建）
+const CHROMIUM_VER = '137.0.7151.68'
+const CHROMIUM_WIN_URL = `https://storage.googleapis.com/chrome-for-testing-public/${CHROMIUM_VER}/win64/chrome-win64.zip`
+const CHROMIUM_WIN_CDN_FILENAME = `chrome-win64-${CHROMIUM_VER}.zip`
+const CHROMIUM_MAC_URL = `https://storage.googleapis.com/chrome-for-testing-public/${CHROMIUM_VER}/mac-${MAC_ARCH}/chrome-mac-${MAC_ARCH}.zip`
+const CHROMIUM_MAC_CDN_FILENAME = `chrome-mac-${MAC_ARCH}-${CHROMIUM_VER}.zip`
 
 /** 获取 CDN 基础地址 */
 function getCdnBase() {
@@ -88,6 +95,15 @@ router.get('/check', async (req, res) => {
     result.python = { installed: info.ok, version: info.ok ? `v${info.version}` : `v${info.version} (需要 ≥3.10)`, path: pyPath }
   } else {
     result.python = { installed: false }
+  }
+
+  // Chromium / Chrome
+  const chromePath = await getChromiumPath()
+  if (chromePath) {
+    const isBundled = !!getBundledChromiumPath()
+    result.chromium = { installed: true, version: isBundled ? `便携版 (${CHROMIUM_VER})` : '系统浏览器', path: chromePath }
+  } else {
+    result.chromium = { installed: false }
   }
 
   res.json(result)
@@ -600,6 +616,156 @@ router.post('/install', async (req, res) => {
           }
         } else {
           return res.json({ success: false, message: '请安装 Python 3.10+:\nsudo apt install python3 python3-pip' })
+        }
+        break
+      }
+
+      // ────────── Chromium 浏览器 ──────────
+      case 'chromium': {
+        const existing = await getChromiumPath()
+        if (existing) {
+          const isBundled = !!getBundledChromiumPath()
+          return res.json({ success: true, output: `浏览器已可用: ${existing}`, version: isBundled ? `便携版 (${CHROMIUM_VER})` : '系统浏览器', path: existing })
+        }
+
+        if (os.platform() === 'win32') {
+          const chromeExe = path.join(BUNDLED_CHROMIUM_DIR, 'chrome.exe')
+          if (fs.existsSync(chromeExe)) {
+            return res.json({ success: true, output: 'Chromium 已安装', version: CHROMIUM_VER, path: chromeExe })
+          }
+
+          broadcast(`[INFO] 正在下载 Chrome for Testing ${CHROMIUM_VER}（便携版，约200MB）...`)
+          const zipPath = path.join(USER_DATA_DIR, 'chromium.zip')
+
+          const cdnBase = getCdnBase()
+          const cdnUrl = `${cdnBase}/chromium/${CHROMIUM_WIN_CDN_FILENAME}`
+          let downloaded = false
+
+          try {
+            broadcast(`[INFO] 尝试从 CDN 下载: ${cdnUrl}`)
+            await downloadFile(cdnUrl, zipPath, (pct, speed, dl, total) => {
+              broadcast(`[INFO] 下载 Chromium: ${pct}% | ${dl}/${total} MB | ${speed}`)
+            })
+            downloaded = true
+          } catch (cdnErr) {
+            broadcast(`[WARN] CDN 下载失败，回退到 Google 官方源...`)
+          }
+
+          if (!downloaded) {
+            try {
+              broadcast(`[INFO] 从 Google 官方下载: ${CHROMIUM_WIN_URL}`)
+              await downloadFile(CHROMIUM_WIN_URL, zipPath, (pct, speed, dl, total) => {
+                broadcast(`[INFO] 下载 Chromium: ${pct}% | ${dl}/${total} MB | ${speed}`)
+              })
+            } catch (dlErr) {
+              return res.json({ success: false, message: `Chromium 下载失败: ${dlErr.message}\n\n请手动下载并上传到 CDN:\n1. 下载: ${CHROMIUM_WIN_URL}\n2. 重命名为: ${CHROMIUM_WIN_CDN_FILENAME}\n3. 上传到: CDN目录/chromium/${CHROMIUM_WIN_CDN_FILENAME}` })
+            }
+          }
+
+          broadcast('[INFO] 正在解压 Chromium...')
+          const tempDir = path.join(USER_DATA_DIR, 'chromium_temp')
+          try {
+            await extractZip(zipPath, tempDir)
+          } catch (exErr) {
+            return res.json({ success: false, message: `Chromium 解压失败: ${extractError(exErr)}` })
+          }
+          try { fs.unlinkSync(zipPath) } catch {}
+
+          // chrome-for-testing zip 内有子目录 chrome-win64/
+          const subDirs = fs.readdirSync(tempDir).filter(d => d.startsWith('chrome-'))
+          const sourceDir = subDirs.length > 0 ? path.join(tempDir, subDirs[0]) : tempDir
+
+          if (fs.existsSync(BUNDLED_CHROMIUM_DIR)) {
+            fs.rmSync(BUNDLED_CHROMIUM_DIR, { recursive: true, force: true })
+          }
+          fs.renameSync(sourceDir, BUNDLED_CHROMIUM_DIR)
+          try { fs.rmSync(tempDir, { recursive: true, force: true }) } catch {}
+
+          // 自动写入 browser 配置
+          try {
+            const configPath = path.join(require('../utils').OPENCLAW_HOME, 'openclaw.json')
+            if (fs.existsSync(configPath)) {
+              const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'))
+              config.browser = config.browser || {}
+              config.browser.enabled = true
+              config.browser.executablePath = path.join(BUNDLED_CHROMIUM_DIR, 'chrome.exe')
+              fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf-8')
+              broadcast('[INFO] 已自动更新浏览器配置到 openclaw.json')
+            }
+          } catch { /* ignore config update failure */ }
+
+          output = `Chrome for Testing ${CHROMIUM_VER} 安装完成`
+        } else if (os.platform() === 'darwin') {
+          const chromiumApp = path.join(BUNDLED_CHROMIUM_DIR, 'Chromium.app', 'Contents', 'MacOS', 'Chromium')
+          if (fs.existsSync(chromiumApp)) {
+            return res.json({ success: true, output: 'Chromium 已安装', version: CHROMIUM_VER, path: chromiumApp })
+          }
+
+          broadcast(`[INFO] 正在下载 Chrome for Testing ${CHROMIUM_VER} for macOS ${MAC_ARCH}（约200MB）...`)
+          const zipPath = path.join(USER_DATA_DIR, 'chromium.zip')
+
+          const cdnBase = getCdnBase()
+          const cdnUrl = `${cdnBase}/chromium/${CHROMIUM_MAC_CDN_FILENAME}`
+          let downloaded = false
+
+          try {
+            broadcast(`[INFO] 尝试从 CDN 下载: ${cdnUrl}`)
+            await downloadFile(cdnUrl, zipPath, (pct, speed, dl, total) => {
+              broadcast(`[INFO] 下载 Chromium: ${pct}% | ${dl}/${total} MB | ${speed}`)
+            })
+            downloaded = true
+          } catch {
+            broadcast(`[WARN] CDN 下载失败，回退到 Google 官方源...`)
+          }
+
+          if (!downloaded) {
+            try {
+              broadcast(`[INFO] 从 Google 官方下载: ${CHROMIUM_MAC_URL}`)
+              await downloadFile(CHROMIUM_MAC_URL, zipPath, (pct, speed, dl, total) => {
+                broadcast(`[INFO] 下载 Chromium: ${pct}% | ${dl}/${total} MB | ${speed}`)
+              })
+            } catch (dlErr) {
+              return res.json({ success: false, message: `Chromium 下载失败: ${dlErr.message}\n\n也可手动下载:\n1. ${CHROMIUM_MAC_URL}\n2. 解压后将 chrome-mac-${MAC_ARCH} 目录放到应用数据目录` })
+            }
+          }
+
+          broadcast('[INFO] 正在解压 Chromium...')
+          const tempDir = path.join(USER_DATA_DIR, 'chromium_temp')
+          try {
+            fs.mkdirSync(tempDir, { recursive: true })
+            await extractZip(zipPath, tempDir)
+          } catch (exErr) {
+            return res.json({ success: false, message: `Chromium 解压失败: ${extractError(exErr)}` })
+          }
+          try { fs.unlinkSync(zipPath) } catch {}
+
+          // mac zip 内有子目录 chrome-mac-arm64/ 或 chrome-mac-x64/
+          const subDirs = fs.readdirSync(tempDir).filter(d => d.startsWith('chrome-'))
+          const sourceDir = subDirs.length > 0 ? path.join(tempDir, subDirs[0]) : tempDir
+
+          if (fs.existsSync(BUNDLED_CHROMIUM_DIR)) {
+            fs.rmSync(BUNDLED_CHROMIUM_DIR, { recursive: true, force: true })
+          }
+          fs.renameSync(sourceDir, BUNDLED_CHROMIUM_DIR)
+          try { fs.rmSync(tempDir, { recursive: true, force: true }) } catch {}
+
+          // 自动写入 browser 配置
+          try {
+            const chromeBin = path.join(BUNDLED_CHROMIUM_DIR, 'Chromium.app', 'Contents', 'MacOS', 'Chromium')
+            const configPath = path.join(require('../utils').OPENCLAW_HOME, 'openclaw.json')
+            if (fs.existsSync(configPath) && fs.existsSync(chromeBin)) {
+              const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'))
+              config.browser = config.browser || {}
+              config.browser.enabled = true
+              config.browser.executablePath = chromeBin
+              fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf-8')
+              broadcast('[INFO] 已自动更新浏览器配置到 openclaw.json')
+            }
+          } catch { /* ignore */ }
+
+          output = `Chrome for Testing ${CHROMIUM_VER} 安装完成`
+        } else {
+          return res.json({ success: false, message: '请安装 Chromium:\nsudo apt install chromium-browser' })
         }
         break
       }

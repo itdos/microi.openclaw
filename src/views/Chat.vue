@@ -302,6 +302,9 @@ const systemPrompt = ref('')
 const chatTemperature = ref(0.7)
 const chatMaxTokens = ref(0)
 
+// ─── 额度 ───
+const quotaInfo = ref(null)
+
 // ─── 视频生成 ───
 const showVideoGen = ref(false)
 const videoPrompt = ref('')
@@ -560,6 +563,16 @@ async function checkGateway() {
     const data = await res.json()
     networkInfo.value = data
     modelName.value = data.model || ''
+  } catch { /* ignore */ }
+}
+
+async function loadQuota() {
+  const token = localStorage.getItem('openclaw_token')
+  if (!token) { quotaInfo.value = null; return }
+  try {
+    const res = await fetch('/api/auth/quota', { headers: { 'x-token': token } })
+    const data = await res.json()
+    if (data.success) quotaInfo.value = data.quota
   } catch { /* ignore */ }
 }
 
@@ -840,6 +853,8 @@ onActivated(async () => {
     await switchSession(sessionList.value[0].id)
   }
   inputRef.value?.focus()
+  // 加载额度
+  loadQuota()
 })
 onDeactivated(() => {
   saveCurrentSession()
@@ -908,6 +923,10 @@ onUnmounted(() => {
 .header-actions { display: flex; gap: 6px; flex-shrink: 0; }
 .header-btn { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; transition: all 0.2s; }
 .header-btn:hover { background: rgba(255,255,255,0.06); }
+.quota-badge { width: auto !important; padding: 4px 10px; gap: 4px; background: rgba(249,115,22,0.1); border: 1px solid rgba(249,115,22,0.2); }
+.quota-badge:hover { background: rgba(249,115,22,0.15); }
+.quota-text { font-size: 14px; font-weight: 700; color: #f97316; }
+.quota-label { font-size: 10px; color: #f97316; opacity: 0.7; }
 
 /* 对话区 */
 .chat-body { flex: 1; overflow-y: auto; padding: 20px; scroll-behavior: smooth; }

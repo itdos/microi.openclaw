@@ -20,6 +20,8 @@ const BUNDLED_GIT_DIR = path.join(USER_DATA_DIR, 'git')
 const BUNDLED_PYTHON_DIR = path.join(USER_DATA_DIR, 'python')
 // CDN/npm 下载后安装的 OpenClaw CLI 目录（不再内置于 exe）
 const BUNDLED_OPENCLAW_DIR = path.join(USER_DATA_DIR, 'openclaw')
+// 内置 Chromium 便携版目录
+const BUNDLED_CHROMIUM_DIR = path.join(USER_DATA_DIR, 'chromium')
 
 function getUserDataDir() { return USER_DATA_DIR }
 function getOpenClawHome() { return OPENCLAW_HOME }
@@ -108,6 +110,49 @@ function getBundledPythonPath() {
     ? path.join(BUNDLED_PYTHON_DIR, 'python.exe')
     : path.join(BUNDLED_PYTHON_DIR, 'bin', 'python3')
   return fs.existsSync(p) ? p : null
+}
+
+/** 获取内置 Chromium 可执行文件路径 */
+function getBundledChromiumPath() {
+  if (os.platform() === 'win32') {
+    const p = path.join(BUNDLED_CHROMIUM_DIR, 'chrome.exe')
+    return fs.existsSync(p) ? p : null
+  } else if (os.platform() === 'darwin') {
+    const p = path.join(BUNDLED_CHROMIUM_DIR, 'Chromium.app', 'Contents', 'MacOS', 'Chromium')
+    return fs.existsSync(p) ? p : null
+  } else {
+    const p = path.join(BUNDLED_CHROMIUM_DIR, 'chrome')
+    return fs.existsSync(p) ? p : null
+  }
+}
+
+/** 获取 Chromium/Chrome 路径（内置 → 系统） */
+async function getChromiumPath() {
+  const bundled = getBundledChromiumPath()
+  if (bundled) return bundled
+  // Windows: 常见 Chrome/Edge 路径
+  if (os.platform() === 'win32') {
+    const candidates = [
+      path.join(process.env['PROGRAMFILES'] || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      path.join(process.env['PROGRAMFILES(X86)'] || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      path.join(process.env['LOCALAPPDATA'] || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      path.join(process.env['PROGRAMFILES'] || '', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      path.join(process.env['PROGRAMFILES(X86)'] || '', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+    ]
+    for (const c of candidates) { if (fs.existsSync(c)) return c }
+  } else if (os.platform() === 'darwin') {
+    const candidates = [
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    ]
+    for (const c of candidates) { if (fs.existsSync(c)) return c }
+  } else {
+    if (await commandExists('google-chrome')) return 'google-chrome'
+    if (await commandExists('chromium-browser')) return 'chromium-browser'
+    if (await commandExists('chromium')) return 'chromium'
+  }
+  return null
 }
 
 /** 获取 Git 路径 */
@@ -345,5 +390,8 @@ module.exports = {
   BUNDLED_NODE_DIR,
   BUNDLED_GIT_DIR,
   BUNDLED_PYTHON_DIR,
-  BUNDLED_OPENCLAW_DIR
+  BUNDLED_OPENCLAW_DIR,
+  BUNDLED_CHROMIUM_DIR,
+  getBundledChromiumPath,
+  getChromiumPath
 }

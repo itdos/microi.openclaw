@@ -53,8 +53,14 @@
         <h3 class="sec-title">🌍 浏览器自动化</h3>
         <p class="sec-desc">启用后 AI 可控制浏览器执行网页操作（如自动登录、发布文章等），基于 CDP 协议</p>
         <div class="cfg-row"><span class="cfg-label">启用浏览器</span><el-switch v-model="visual.browserEnabled" /></div>
-        <div class="cfg-row" v-if="visual.browserEnabled"><span class="cfg-label">浏览器路径</span><el-input v-model="visual.browserPath" class="cfg-input" placeholder="留空自动检测 Chrome/Edge" /></div>
+        <div class="cfg-row" v-if="visual.browserEnabled"><span class="cfg-label">浏览器路径</span><el-input v-model="visual.browserPath" class="cfg-input" placeholder="留空自动检测 Chrome/Edge"><template #append><el-button @click="detectBrowser" :loading="detectingBrowser">🔍 检测</el-button></template></el-input></div>
+        <div class="cfg-row browser-detect-hint" v-if="visual.browserEnabled && browserDetectResult">
+          <span :class="browserDetectResult.ok ? 'detect-ok' : 'detect-fail'">{{ browserDetectResult.ok ? '✅' : '❌' }} {{ browserDetectResult.msg }}</span>
+        </div>
         <div class="cfg-row" v-if="visual.browserEnabled"><span class="cfg-label">无头模式</span><el-switch v-model="visual.browserHeadless" /><span class="cfg-hint-inline">关闭后可看到浏览器操作过程</span></div>
+        <div class="cfg-row browser-tip" v-if="visual.browserEnabled && !visual.browserPath && !browserDetectResult">
+          <span class="cfg-hint-inline">💡 未配置浏览器路径？前往「环境管理」一键安装便携版 Chromium</span>
+        </div>
       </div>
     </div>
 
@@ -76,6 +82,8 @@ const templates = ref([])
 /** 各厂商 API Key 缓存（provider → key） */
 const apiKeys = reactive({})
 const visual = reactive({ provider: 'deepseek', apiKey: '', model: 'deepseek/deepseek-chat', baseUrl: '', gatewayPort: 18789, logLevel: 'info', browserEnabled: true, browserPath: '', browserHeadless: false })
+const detectingBrowser = ref(false)
+const browserDetectResult = ref(null)
 
 const currentTemplateName = computed(() => {
   const t = templates.value.find(t => t.provider === visual.provider)
@@ -165,6 +173,29 @@ function onApiKeyInput() {
   }
 }
 
+/** 检测浏览器可用性 */
+async function detectBrowser() {
+  detectingBrowser.value = true
+  browserDetectResult.value = null
+  try {
+    const res = await fetch('/api/env/check')
+    const data = await res.json()
+    if (data.chromium?.installed) {
+      browserDetectResult.value = { ok: true, msg: `已检测到: ${data.chromium.version || '可用'}${data.chromium.path ? ' (' + data.chromium.path + ')' : ''}` }
+      // 如果用户没有手动填写路径，自动填入检测到的路径
+      if (!visual.browserPath && data.chromium.path) {
+        visual.browserPath = data.chromium.path
+      }
+    } else {
+      browserDetectResult.value = { ok: false, msg: '未检测到可用的浏览器，请前往「环境管理」安装便携版 Chromium' }
+    }
+  } catch (e) {
+    browserDetectResult.value = { ok: false, msg: '检测失败: ' + e.message }
+  } finally {
+    detectingBrowser.value = false
+  }
+}
+
 async function saveConfig() {
   saving.value = true
   const controller = new AbortController()
@@ -248,4 +279,10 @@ onActivated(() => { loadConfig(); loadTemplates() })
 
 .yaml-textarea { width: 100%; min-height: 500px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; font-family: 'Fira Code', 'Consolas', monospace; font-size: 13px; color: #d0d4e0; resize: vertical; outline: none; }
 .yaml-textarea:focus { border-color: rgba(249,115,22,0.3); }
+
+/* 浏览器检测 */
+.browser-detect-hint { margin-top: -4px; }
+.detect-ok { font-size: 12px; color: #22c55e; }
+.detect-fail { font-size: 12px; color: #ef4444; }
+.browser-tip { margin-top: -4px; }
 </style>
