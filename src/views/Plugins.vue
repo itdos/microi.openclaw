@@ -45,17 +45,45 @@
           <div class="step-num">2</div>
           <div class="step-body">
             <div class="step-title">安装并启动 Redis</div>
-            <div class="step-desc">WeChatPadPro 需要 Redis 做会话缓存。可一键安装便携版 Redis（约 5MB），无需手动配置</div>
+            <div class="step-desc">WeChatPadPro 需要 Redis 做会话缓存。可一键安装便携版或连接远程 Redis</div>
             <div class="step-actions" v-if="wx.installed">
-              <el-button v-if="!wx.redis.installed" class="btn-glow" size="small" :loading="wxBusy === 'redis-dl'" @click="wxRedisDownload">📥 一键安装 Redis</el-button>
+              <!-- 远程 Redis（host 不是本地地址） -->
+              <template v-if="isRemoteRedis">
+                <span class="tag-ok" v-if="wx.redis.running">✅ 远程 Redis 已连接</span>
+                <span class="tag-warn" v-else>⚠️ 远程 Redis 未连接</span>
+                <span class="step-detail">{{ wx.redis.host }}:{{ wx.redis.port }}</span>
+                <el-button size="small" class="btn-ghost" @click="wxRedisEditing = !wxRedisEditing" style="margin-left:8px">✏️ 编辑连接</el-button>
+              </template>
+              <!-- 本地模式：未安装本地 Redis -->
+              <template v-else-if="!wx.redis.installed">
+                <el-button class="btn-glow" size="small" :loading="wxBusy === 'redis-dl'" @click="wxRedisDownload">📥 一键安装 Redis</el-button>
+                <el-button size="small" class="btn-ghost" @click="wxRedisEditing = !wxRedisEditing" style="margin-left:8px">🔗 连接远程 Redis</el-button>
+              </template>
+              <!-- 本地已安装 -->
               <template v-else>
                 <el-button v-if="!wx.redis.running" class="btn-glow" size="small" :loading="wxBusy === 'redis-start'" @click="wxRedisStart">🚀 启动 Redis</el-button>
                 <template v-else>
-                  <span class="tag-ok">✅ 运行中</span>
+                  <span class="tag-ok">✅ 本地运行中</span>
                   <span class="step-detail">{{ wx.redis.host }}:{{ wx.redis.port }}</span>
                   <el-button size="small" class="btn-ghost" :loading="wxBusy === 'redis-stop'" @click="wxRedisStop" style="margin-left:8px">⏹ 停止</el-button>
                 </template>
               </template>
+              <!-- Redis 连接编辑表单 -->
+              <div v-if="wxRedisEditing" class="env-form" style="margin-top:10px;width:100%">
+                <div class="env-row">
+                  <label>Redis 主机</label>
+                  <el-input v-model="wxRedisConfig.host" size="small" class="env-input" placeholder="127.0.0.1 或远程IP" />
+                </div>
+                <div class="env-row">
+                  <label>端口</label>
+                  <el-input v-model="wxRedisConfig.port" size="small" class="env-input env-input-sm" placeholder="6379" />
+                </div>
+                <div class="env-row">
+                  <label>密码</label>
+                  <el-input v-model="wxRedisConfig.pass" size="small" class="env-input" type="password" show-password placeholder="无密码可留空" />
+                </div>
+                <el-button class="btn-glow" size="small" :loading="wxBusy === 'redis-save'" @click="wxRedisSaveConfig" style="margin-top:8px">💾 保存并应用</el-button>
+              </div>
             </div>
             <div v-else class="step-locked">请先完成第 1 步</div>
           </div>
@@ -356,6 +384,14 @@ const wxBusy = ref('')
 const wxConfigApplied = ref(false)
 
 const wx = ref({ installed: false, running: false, version: '', port: '1238', token: '', adminKey: '', redis: { installed: false, running: false, host: '127.0.0.1', port: '6379', pass: '' } })
+const wxRedisEditing = ref(false)
+const wxRedisConfig = ref({ host: '127.0.0.1', port: '6379', pass: '' })
+
+// 判断 Redis 是否远程：基于 host 地址而非 installed 标志
+const isRemoteRedis = computed(() => {
+  const h = wx.value.redis.host
+  return h && h !== '127.0.0.1' && h !== 'localhost' && h !== '::1'
+})
 const wxEnv = ref({ PORT: '1238', ADMIN_KEY: '99999' })
 const wxMysql = ref({ host: '127.0.0.1', port: '3306', user: 'root', password: '', database: 'weixin' })
 
@@ -405,6 +441,10 @@ async function wxLoadStatus() {
       wx.value.redis.host = data.redis.host || '127.0.0.1'
       wx.value.redis.port = data.redis.port || '6379'
       wx.value.redis.pass = data.redis.pass || ''
+      // 同步到编辑表单
+      wxRedisConfig.value.host = wx.value.redis.host
+      wxRedisConfig.value.port = wx.value.redis.port
+      wxRedisConfig.value.pass = wx.value.redis.pass
     }
     // MySQL parsed fields
     if (data.mysql) {
@@ -462,6 +502,28 @@ async function wxRedisStop() {
     if (data.success) { ElMessage.success(data.message); await wxLoadStatus() }
     else ElMessage.error(data.message)
   } catch (e) { ElMessage.error('Redis 停止失败: ' + e.message) }
+  finally { wxBusy.value = '' }
+}
+
+async function wxRedisSaveConfig() {
+  wxBusy.value = 'redis-save'
+  try {
+    const res = await fetch('/api/wechatpadpro/env', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updates: {
+        REDIS_HOST: wxRedisConfig.value.host || '127.0.0.1',
+        REDIS_PORT: wxRedisConfig.value.port || '6379',
+        REDIS_PASS: wxRedisConfig.value.pass || ''
+      }})
+    })
+    const data = await res.json()
+    if (data.success) {
+      ElMessage.success('Redis 配置已保存')
+      wxRedisEditing.value = false
+      await wxLoadStatus()
+    } else ElMessage.error(data.message)
+  } catch (e) { ElMessage.error('保存失败: ' + e.message) }
   finally { wxBusy.value = '' }
 }
 
@@ -631,6 +693,7 @@ onActivated(() => { loadAll() })
 .step-locked { font-size: 12px; color: #4b5563; font-style: italic; }
 
 .tag-ok { color: #22c55e; font-size: 13px; }
+.tag-warn { color: #eab308; font-size: 13px; }
 .token-display { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .token-display code { font-size: 11px; color: #8b8fa3; background: rgba(0,0,0,0.3); padding: 3px 8px; border-radius: 6px; font-family: 'Fira Code', 'Consolas', monospace; }
 

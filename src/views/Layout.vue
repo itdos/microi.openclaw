@@ -71,7 +71,7 @@ const menus = [
   { path: '/chat', title: 'AI 对话', icon: 'ChatLineSquare' },
   { path: '/environment', title: '环境管理', icon: 'Monitor' },
   { path: '/service', title: '服务管理', icon: 'VideoPlay' },
-  { path: '/config', title: '配置编辑', icon: 'Setting' },
+  { path: '/config', title: 'AI 模型配置', icon: 'Setting' },
   { path: '/channels', title: '消息平台', icon: 'Connection' },
   { path: '/plugins', title: '插件管理', icon: 'Box' },
   { path: '/purchase', title: '额度购买', icon: 'ShoppingCart' },

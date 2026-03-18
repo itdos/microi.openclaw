@@ -24,6 +24,7 @@ const wechatPadProRouter = require('./routes/wechatpadpro')
 const videoRouter = require('./routes/video')
 const channelsRouter = require('./routes/channels')
 const authRouter = require('./routes/auth')
+const fileRouter = require('./routes/file')
 
 const app = express()
 const PORT = process.env.PORT || 5567
@@ -60,6 +61,7 @@ app.use('/api/wechatpadpro', wechatPadProRouter)
 app.use('/api/video', videoRouter)
 app.use('/api/channels', channelsRouter)
 app.use('/api/auth', authRouter)
+app.use('/api/file', fileRouter)
 
 // 网络信息API（内网IP+外网IP+端口+当前模型）
 app.get('/api/network-info', async (req, res) => {

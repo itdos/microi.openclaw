@@ -144,13 +144,33 @@
       </div>
 
       <!-- 输入区域 -->
-      <div class="chat-footer">
+      <div class="chat-footer" @dragover.prevent="onDragOver" @dragenter.prevent="onDragEnter" @dragleave.prevent="onDragLeave" @drop.prevent="onDrop">
+        <!-- 拖拽蒙层 -->
+        <div v-if="isDragging" class="drag-overlay">
+          <div class="drag-overlay-inner">
+            <span class="drag-icon">📂</span>
+            <span>松开鼠标，添加文件</span>
+          </div>
+        </div>
+        <!-- 附件文件列表 -->
+        <div v-if="attachedFiles.length" class="attached-files">
+          <div v-for="(f, i) in attachedFiles" :key="i" class="file-chip" :title="f.path">
+            <span class="file-chip-icon">{{ getFileIcon(f.name) }}</span>
+            <span class="file-chip-name">{{ f.name }}</span>
+            <span class="file-chip-size">{{ f.sizeText }}</span>
+            <span class="file-chip-remove" @click="removeAttachedFile(i)">×</span>
+          </div>
+        </div>
         <div class="input-wrapper">
+          <button class="attach-btn" @click="triggerFilePick" title="添加文件（文件路径将发送给 AI）" :disabled="loading">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.49"/></svg>
+          </button>
+          <input ref="fileInputRef" type="file" multiple style="display:none" @change="onFilePicked" />
           <textarea
             ref="inputRef"
             v-model="inputText"
             class="chat-input"
-            :placeholder="gatewayOnline ? '输入消息，AI 可执行命令和读写文件... (Enter 发送)' : '输入消息... (启动 Gateway 可解锁工具能力)'"
+            :placeholder="gatewayOnline ? '输入消息，可拖拽或点击 📎 添加文件... (Enter 发送)' : '输入消息，可拖拽或点击 📎 添加文件... (Enter 发送)'"
             :disabled="loading"
             @keydown="handleKeydown"
             rows="1"
@@ -158,13 +178,15 @@
           <button v-if="loading" class="stop-btn" @click="stopGeneration" title="停止生成">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
           </button>
-          <button v-else class="send-btn" :class="{ active: inputText.trim() }" @click="sendMessage" :disabled="!inputText.trim()">
+          <button v-else class="send-btn" :class="{ active: inputText.trim() || attachedFiles.length }" @click="sendMessage" :disabled="!inputText.trim() && !attachedFiles.length">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
           </button>
         </div>
         <div class="input-hint">
           <span>{{ gatewayOnline ? '🛠️ Agent 模式' : '💬 直连模式' }} · {{ modelName || '未配置模型' }}</span>
           <span v-if="networkInfo.lanIp"> · {{ networkInfo.lanIp }}:{{ networkInfo.port }}</span>
+          <span class="hint-separator">·</span>
+          <span class="hint-attach" @click="triggerFilePick">📎 添加文件</span>
         </div>
       </div>
     </div>
@@ -304,6 +326,12 @@ const chatMaxTokens = ref(0)
 
 // ─── 额度 ───
 const quotaInfo = ref(null)
+
+// ─── 文件附件 ───
+const attachedFiles = ref([])
+const fileInputRef = ref(null)
+const isDragging = ref(false)
+let dragCounter = 0
 
 // ─── 视频生成 ───
 const showVideoGen = ref(false)
@@ -588,6 +616,160 @@ function sendQuick(text) {
   sendMessage()
 }
 
+// ─── 文件上传 ───
+function triggerFilePick() {
+  fileInputRef.value?.click()
+}
+
+function onFilePicked(e) {
+  const files = e.target.files
+  if (!files || !files.length) return
+  addFiles(files)
+  // 重置 input，允许再次选择同一文件
+  e.target.value = ''
+}
+
+async function addFiles(fileList) {
+  for (const file of fileList) {
+    // Electron 中 File 对象可能有 path 属性（完整本地路径）
+    let filePath = file.path || ''
+    // 检查 path 是否是真正的绝对路径（不只是文件名）
+    const isAbsolutePath = filePath && (filePath.includes('/') || filePath.includes('\\'))
+
+    if (!isAbsolutePath) {
+      // http 模式下 File.path 不可用，上传到服务端获取绝对路径
+      filePath = await uploadFileForPath(file)
+    }
+
+    if (!filePath) filePath = file.name // 最终兜底
+
+    // 避免重复添加
+    if (attachedFiles.value.some(f => f.path === filePath)) continue
+    attachedFiles.value.push({
+      name: file.name,
+      path: filePath,
+      size: file.size,
+      sizeText: formatFileSize(file.size),
+      type: file.type
+    })
+  }
+}
+
+/** 上传文件到服务端临时目录，获取绝对路径（流式传输，不限大小） */
+async function uploadFileForPath(file) {
+  try {
+    const res = await fetch('/api/file/upload', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Filename': encodeURIComponent(file.name)
+      },
+      body: file
+    })
+    const data = await res.json()
+    return data.success ? data.filePath : ''
+  } catch {
+    return ''
+  }
+}
+
+function removeAttachedFile(idx) {
+  attachedFiles.value.splice(idx, 1)
+}
+
+function onDragOver(e) {
+  // dragover 只用于 prevent default，不设 isDragging
+}
+
+function onDragEnter(e) {
+  dragCounter++
+  isDragging.value = true
+}
+
+function onDragLeave(e) {
+  dragCounter--
+  if (dragCounter <= 0) {
+    dragCounter = 0
+    isDragging.value = false
+  }
+}
+
+function onDrop(e) {
+  dragCounter = 0
+  isDragging.value = false
+  const files = e.dataTransfer?.files
+  if (files && files.length) addFiles(files)
+}
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return bytes + ' B'
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+}
+
+function getFileIcon(name) {
+  const ext = (name || '').split('.').pop()?.toLowerCase()
+  const iconMap = {
+    js: '📜', ts: '📜', vue: '💚', py: '🐍', java: '☕', cs: '🔷',
+    json: '📋', xml: '📋', yaml: '📋', yml: '📋', toml: '📋',
+    md: '📝', txt: '📄', log: '📄', csv: '📊',
+    html: '🌐', css: '🎨', scss: '🎨', less: '🎨',
+    png: '🖼️', jpg: '🖼️', jpeg: '🖼️', gif: '🖼️', svg: '🖼️', webp: '🖼️',
+    mp4: '🎬', webm: '🎬', mov: '🎬', mp3: '🎵', wav: '🎵',
+    pdf: '📕', doc: '📘', docx: '📘', xls: '📗', xlsx: '📗', ppt: '📙',
+    zip: '📦', rar: '📦', '7z': '📦', tar: '📦', gz: '📦',
+    sql: '🗃️', sh: '⚙️', bat: '⚙️', ps1: '⚙️',
+    go: '🔵', rs: '🦀', rb: '💎', php: '🐘', swift: '🍎', kt: '🟣'
+  }
+  return iconMap[ext] || '📄'
+}
+
+/** 构建包含文件上下文的消息 */
+async function buildMessageWithFiles(text) {
+  if (!attachedFiles.value.length) return text
+
+  const filePaths = attachedFiles.value.map(f => f.path)
+  const fileNames = attachedFiles.value.map(f => `${f.name} (${f.sizeText})`)
+
+  if (gatewayOnline.value) {
+    // Agent 模式：告诉 AI 文件的完整本地路径，AI 可以用工具自己读取
+    let fileContext = '📎 用户上传了以下文件，文件在本地磁盘上的完整路径如下：\n'
+    for (const f of attachedFiles.value) {
+      fileContext += `- 文件路径: ${f.path} (文件名: ${f.name}, 大小: ${f.sizeText})\n`
+    }
+    fileContext += '\n请使用上述完整路径读取文件内容，然后回答以下问题：\n\n'
+    return fileContext + text
+  } else {
+    // 直连模式：通过服务端读取文件内容，注入到消息中
+    let fileContext = '📎 以下是用户附加的文件内容：\n\n'
+    for (const f of attachedFiles.value) {
+      try {
+        const res = await fetch('/api/file/read', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filePath: f.path })
+        })
+        const data = await res.json()
+        if (data.success && data.file) {
+          if (data.file.isText && data.file.content) {
+            fileContext += `--- 文件: ${data.file.path} (${f.sizeText}) ---\n`
+            fileContext += data.file.content
+            fileContext += `\n--- 文件结束 ---\n\n`
+          } else {
+            fileContext += `--- 文件: ${data.file.path} ---\n[${data.file.summary}]\n\n`
+          }
+        } else {
+          fileContext += `--- 文件: ${f.path} ---\n[读取失败: ${data.message || '未知错误'}]\n\n`
+        }
+      } catch (e) {
+        fileContext += `--- 文件: ${f.path} ---\n[读取失败: ${e.message}]\n\n`
+      }
+    }
+    fileContext += '请根据上述文件内容回答以下问题：\n\n'
+    return fileContext + text
+  }
+}
+
 async function ensureSession() {
   if (currentSessionId.value) return
   await createSession()
@@ -595,12 +777,24 @@ async function ensureSession() {
 
 async function sendMessage() {
   const text = inputText.value.trim()
-  if (!text || loading.value) return
+  if (!text && !attachedFiles.value.length) return
+  if (loading.value) return
 
   await ensureSession()
 
-  messages.value.push({ role: 'user', content: text, time: nowTime() })
+  // 构建显示给用户的消息（显示文件名 + 完整路径）
+  let displayText = text
+  if (attachedFiles.value.length) {
+    const fileLabels = attachedFiles.value.map(f => `📎 ${f.name} (${f.path})`).join('\n')
+    displayText = fileLabels + (text ? '\n\n' + text : '')
+  }
+  messages.value.push({ role: 'user', content: displayText, time: nowTime() })
+
+  // 构建发送给 AI 的实际消息（包含文件路径或内容）
+  const actualMessage = await buildMessageWithFiles(text || '请分析这些文件')
+  const currentFiles = [...attachedFiles.value]
   inputText.value = ''
+  attachedFiles.value = []
   autoResize()
   scrollToBottom()
 
@@ -614,7 +808,7 @@ async function sendMessage() {
       headers: { 'Content-Type': 'application/json' },
       signal: abortController.signal,
       body: JSON.stringify({
-        message: text,
+        message: actualMessage,
         history: messages.value.slice(-20).map(m => ({ role: m.role, content: m.content })),
         systemPrompt: systemPrompt.value || undefined,
         temperature: chatTemperature.value !== 0.7 ? chatTemperature.value : undefined,
@@ -965,15 +1159,36 @@ onUnmounted(() => {
 @keyframes blink { 0%,80%,100% { opacity: 0.3; } 40% { opacity: 1; } }
 
 /* 输入区 */
-.chat-footer { padding: 12px 20px 16px; border-top: 1px solid rgba(255,255,255,0.06); background: rgba(15,17,23,0.95); backdrop-filter: blur(10px); }
+.chat-footer { padding: 12px 20px 16px; border-top: 1px solid rgba(255,255,255,0.06); background: rgba(15,17,23,0.95); backdrop-filter: blur(10px); position: relative; }
 .input-wrapper { display: flex; align-items: flex-end; gap: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 10px 12px; transition: border-color 0.2s; }
 .input-wrapper:focus-within { border-color: rgba(249,115,22,0.4); box-shadow: 0 0 20px rgba(249,115,22,0.06); }
-.chat-input { flex: 1; background: none; border: none; outline: none; color: #e0e0ea; font-size: 14px; line-height: 1.5; resize: none; font-family: inherit; max-height: 150px; }
-.chat-input::placeholder { color: #4b5563; }
+.chat-input { flex: 1; background: none; border: none; outline: none; color: #e0e0ea; font-size: 14px; line-height: 1.5; resize: none; font-family: inherit; max-height: 150px; min-height: 36px; display: flex; align-items: center; padding-top: 8px; }
+.chat-input::placeholder { color: #4b5563; line-height: 20px; }
+.attach-btn { width: 36px; height: 36px; border-radius: 10px; border: none; background: rgba(255,255,255,0.04); color: #6b7280; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; flex-shrink: 0; }
+.attach-btn:hover { background: rgba(249,115,22,0.1); color: #f97316; }
+.attach-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .send-btn { width: 36px; height: 36px; border-radius: 10px; border: none; background: rgba(255,255,255,0.04); color: #4b5563; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; flex-shrink: 0; }
 .send-btn.active { background: linear-gradient(135deg, #ef4444, #f97316); color: #fff; box-shadow: 0 2px 12px rgba(239,68,68,0.3); }
 .send-btn:disabled { cursor: not-allowed; }
 .input-hint { display: flex; justify-content: center; gap: 4px; margin-top: 6px; font-size: 10px; color: #3b3f4e; }
+.hint-separator { color: #3b3f4e; }
+.hint-attach { cursor: pointer; transition: color 0.2s; }
+.hint-attach:hover { color: #f97316; }
+
+/* 附件文件列表 */
+.attached-files { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.file-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 8px; background: rgba(249,115,22,0.08); border: 1px solid rgba(249,115,22,0.15); font-size: 12px; color: #e0d0c0; max-width: 280px; animation: chip-in 0.2s ease; }
+@keyframes chip-in { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+.file-chip-icon { font-size: 14px; flex-shrink: 0; }
+.file-chip-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; color: #f0e0d0; }
+.file-chip-size { color: #8b7b6b; font-size: 10px; flex-shrink: 0; }
+.file-chip-remove { cursor: pointer; font-size: 14px; color: #8b7b6b; margin-left: 2px; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: all 0.2s; flex-shrink: 0; }
+.file-chip-remove:hover { background: rgba(239,68,68,0.2); color: #ef4444; }
+
+/* 拖拽蒙层 */
+.drag-overlay { position: absolute; inset: 0; z-index: 10; background: rgba(10,10,15,0.9); border: 2px dashed rgba(249,115,22,0.5); border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+.drag-overlay-inner { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #f97316; font-size: 14px; font-weight: 500; }
+.drag-icon { font-size: 32px; }
 
 /* ─── 对话设置抽屉 ─── */
 .settings-section { margin-bottom: 24px; }

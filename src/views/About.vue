@@ -106,7 +106,7 @@ const features = [
   { icon: '💬', name: 'AI 对话', desc: '内置聊天界面，自然语言与 AI 实时交互，支持流式输出' },
   { icon: '🤖', name: '多模型接入', desc: '支持 DeepSeek-V3、通义千问、Ollama 本地模型、GPT-4o、Claude 等' },
   { icon: '▶️', name: '服务管理', desc: '启停 OpenClaw Gateway，实时查看运行日志与资源监控' },
-  { icon: '⚙️', name: '配置编辑', desc: '可视化编辑 openclaw.json，模型模板快选 + JSON 源码双模式' },
+  { icon: '⚙️', name: 'AI 模型配置', desc: '可视化编辑 openclaw.json，模型模板快选 + JSON 源码双模式' },
   { icon: '🌍', name: '浏览器自动化', desc: '配置 Chromium / Chrome，支持 headless/headed 模式' },
   { icon: '🔗', name: '远程连接', desc: '接入 Microi 吾码低代码平台，云端统一管理多节点' }
 ]

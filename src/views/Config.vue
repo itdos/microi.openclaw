@@ -2,7 +2,7 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <h1 class="title">⚙️ 配置编辑</h1>
+        <h1 class="title">⚙️ AI 模型配置</h1>
         <p class="subtitle">编辑 OpenClaw openclaw.json 配置文件</p>
       </div>
       <div style="display:flex;gap:10px">
